@@ -1,5 +1,7 @@
 import type { ConfigTransferSelection } from "./ini/config-transfer";
 import type { StructuredLaunchArgs } from "./asa/structured-launch-options";
+import { KNOWN_MAP_OPTIONS as knownMapOptions, KNOWN_MAPS as knownMaps } from "./asa/known-maps";
+export type { OfficialMapToken } from "./asa/known-maps";
 
 /** Lifecycle status of a server instance. */
 export type ServerStatus = "stopped" | "starting" | "running" | "stopping" | "error";
@@ -1274,41 +1276,14 @@ export interface ServerRuntimeLogSnapshot {
   runtimeLogLines: string[];
 }
 
-/** Known official ASA map launch tokens. */
-export const KNOWN_MAPS = [
-  "TheIsland_WP",
-  "ScorchedEarth_WP",
-  "TheCenter_WP",
-  "Aberration_WP",
-  "Extinction_WP",
-  "Ragnarok_WP",
-  "Astraeos_WP",
-  "Genesis_WP",
-  "LostColony_WP",
-  "Valguero_WP",
-  "Dragontopia_WP",
-] as const;
-
 /**
- * Official ASA maps for UI: launch `id` + hardcoded operator-facing `label`.
- * Keep in sync with `KNOWN_MAPS`.
+ * Official ASA maps for UI: launch `id` + operator-facing `label`.
+ * Source of truth: `src/shared/asa/known-maps.ts` (also parsed by E2E).
  */
-export const KNOWN_MAP_OPTIONS: ReadonlyArray<{
-  readonly id: (typeof KNOWN_MAPS)[number];
-  readonly label: string;
-}> = [
-  { id: "TheIsland_WP", label: "The Island" },
-  { id: "ScorchedEarth_WP", label: "Scorched Earth" },
-  { id: "TheCenter_WP", label: "The Center" },
-  { id: "Aberration_WP", label: "Aberration" },
-  { id: "Extinction_WP", label: "Extinction" },
-  { id: "Ragnarok_WP", label: "Ragnarok" },
-  { id: "Astraeos_WP", label: "Astraeos" },
-  { id: "Genesis_WP", label: "Genesis" },
-  { id: "LostColony_WP", label: "Lost Colony" },
-  { id: "Valguero_WP", label: "Valguero" },
-  { id: "Dragontopia_WP", label: "Dragontopia" },
-];
+export const KNOWN_MAP_OPTIONS = knownMapOptions;
+
+/** Known official ASA map launch tokens (same order as `KNOWN_MAP_OPTIONS`). */
+export const KNOWN_MAPS = knownMaps;
 
 export const PORT_MIN = 1024;
 export const PORT_MAX = 65535;
