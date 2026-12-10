@@ -1,8 +1,9 @@
 import { MAP_NAME_COPY } from "./map-name-copy";
+import type { OfficialMapToken } from "./known-maps";
 import { KNOWN_MAP_OPTIONS, KNOWN_MAPS } from "../types";
 
 /** Official ASA map launch tokens shipped in `KNOWN_MAPS`. */
-export type OfficialMapId = (typeof KNOWN_MAPS)[number];
+export type OfficialMapId = OfficialMapToken;
 
 /** Profile fields that define map identity for launch (#65). */
 export interface MapIdentityFields {

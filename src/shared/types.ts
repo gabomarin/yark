@@ -1,7 +1,6 @@
 import type { ConfigTransferSelection } from "./ini/config-transfer";
 import type { StructuredLaunchArgs } from "./asa/structured-launch-options";
 import { KNOWN_MAP_OPTIONS as knownMapOptions, KNOWN_MAPS as knownMaps } from "./asa/known-maps";
-export type { OfficialMapToken } from "./asa/known-maps";
 
 /** Lifecycle status of a server instance. */
 export type ServerStatus = "stopped" | "starting" | "running" | "stopping" | "error";
