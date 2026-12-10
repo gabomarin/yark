@@ -7,12 +7,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { SERVER_CARD } = require("./e2e-dom-hooks.cjs");
-const {
-  ADMIN_PASSWORD,
-  leaveWorkspaceToServers,
-  uniquePorts,
-  runElectronSuite,
-} = require("./e2e-server-fixture.cjs");
+const { ADMIN_PASSWORD, leaveWorkspaceToServers, uniquePorts, runElectronSuite } = require("./e2e-server-fixture.cjs");
 const { pickPathField } = require("./e2e-launch.cjs");
 
 /** Keep in sync with `KNOWN_MAP_OPTIONS` in `src/shared/types.ts`. */
@@ -55,7 +50,10 @@ runElectronSuite("official-maps", async ({ app, page, serversDir, runId }) => {
   }
 
   await page.getByRole("option", { name: "Dragontopia", exact: true }).click();
-  await page.getByRole("option", { name: "Dragontopia", exact: true }).waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+  await page
+    .getByRole("option", { name: "Dragontopia", exact: true })
+    .waitFor({ state: "hidden", timeout: 5000 })
+    .catch(() => {});
   await expectTriggerShows(mapCombobox, "Dragontopia");
 
   await page.getByRole("textbox", { name: /^Name$/ }).fill(serverName);

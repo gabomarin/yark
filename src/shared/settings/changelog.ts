@@ -41,9 +41,7 @@ export const changelog: ChangelogEntry[] = [
       },
       {
         title: "Changed",
-        items: [
-          "Under the hood: Mantine 9.8, Electron 43.8.13, and React 19.3. Buttons keep the hand cursor.",
-        ],
+        items: ["Under the hood: Mantine 9.8, Electron 43.8.13, and React 19.3. Buttons keep the hand cursor."],
       },
     ],
   },

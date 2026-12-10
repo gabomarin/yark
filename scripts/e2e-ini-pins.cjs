@@ -48,11 +48,9 @@ runElectronSuite("ini-pins", async ({ app, page, serversDir, runId }) => {
   assert.equal(await pinnedRow.locator('[data-ini-row-file-badge="GUS"]').count(), 1);
 
   await pinnedRow.locator("[data-ini-row-pin]").click();
-  await page.waitForFunction(
-    () => document.querySelector('[data-ini-setting-key="DifficultyOffset"]') === null,
-    null,
-    { timeout: 5000 },
-  );
+  await page.waitForFunction(() => document.querySelector('[data-ini-setting-key="DifficultyOffset"]') === null, null, {
+    timeout: 5000,
+  });
 
   await fileNav.getByText("GameUserSettings.ini", { exact: true }).click();
   await search.fill("DifficultyOffset");
