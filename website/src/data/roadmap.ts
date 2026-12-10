@@ -51,6 +51,9 @@ export type RoadmapItem = {
  * Shipped in v0.11.0 (removed from this list): remove-from-YARK-only (#267).
  * Shipped in v0.10.0 (removed from this list): import existing install (#254),
  * profile-DB snapshots (#252), per-map world backups (#262), Electron fuses (#217).
+ * Shipped in v0.29.0 (removed from this list): Pinned INI settings (#511),
+ * Preview SP rates / effective settings (#726/#728), AsaApi live Load/Unload (#544),
+ * official Dragontopia map token + art.
  *
  * Still omitted here (tracked in-repo): E2E/real-host validation (#12), Authenticode (#142),
  * incomplete-import opt-in (#283) is shipped with Import - not listed as future work.
@@ -59,9 +62,5 @@ export const roadmapItems: RoadmapItem[] = [
   {
     tag: "building",
     text: "Hosted Resources (experimental): more ASA URL consumers, clearer diagnostics, and operator polish on the loopback host",
-  },
-  {
-    tag: "planned",
-    text: "Pinned INI settings: keep frequently adjusted server settings together for faster review and editing",
   },
 ];
