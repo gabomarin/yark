@@ -1286,6 +1286,7 @@ export const KNOWN_MAPS = [
   "Genesis_WP",
   "LostColony_WP",
   "Valguero_WP",
+  "Dragontopia_WP",
 ] as const;
 
 /**
@@ -1306,6 +1307,7 @@ export const KNOWN_MAP_OPTIONS: ReadonlyArray<{
   { id: "Genesis_WP", label: "Genesis" },
   { id: "LostColony_WP", label: "Lost Colony" },
   { id: "Valguero_WP", label: "Valguero" },
+  { id: "Dragontopia_WP", label: "Dragontopia" },
 ];
 
 export const PORT_MIN = 1024;
