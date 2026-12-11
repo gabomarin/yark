@@ -420,11 +420,12 @@ ports, RCON, and passwords onto GUS (not the template’s 7777 / 27015 / 27020 /
 
 1. Emit stop-progress (`saving`).
 2. `ProcessManager.beginGracefulStop` — status `stopping`, RCON `SaveWorld`,
-   then wait until the map `{map}.ark` mtime moves (or 60s / an 8s settle when
-   the file was missing) before returning an ownership handle. This build of ASA
+   then wait until the map `{map}.ark` appears (first save) or its mtime moves
+   (up to 3 minutes) before returning an ownership handle. This build of ASA
    does not write `World Save Complete` to `ShooterGame.log`, so Stop confirms
-   the disk write via mtime instead of that line. Sending `DoExit` in the same
-   turn as `SaveWorld` can start `Closing by request` without a durable save.
+   the disk write via the file instead of that line. Sending `DoExit` in the same
+   turn as `SaveWorld` can start `Closing by request` without a durable save —
+   new maps under memory pressure have needed ~30s for the first flush.
    RCON `SaveWorld` failure → `DoExit`, then the same close wait (no backup).
 3. `finishGracefulStop` validates the ownership handle, then `DoExit`. The log
    prints `Closing by request` when shutdown starts. A finished close also

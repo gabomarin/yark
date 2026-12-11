@@ -163,26 +163,23 @@ export async function beginGracefulStop(
       before: handle.worldSave,
       readStamp: () => host.readWorldSaveStamp(profile),
     });
-    if (saveWait === "updated") {
+    if (saveWait === "updated" || saveWait === "created") {
       const after = host.readWorldSaveStamp(profile);
+      const kind = saveWait === "created" ? "created" : "updated";
       host.appendRuntimeLog(
         profile.id,
         "system",
         after === null
-          ? "World save confirmed on disk"
-          : `World save confirmed (${after.fileName} @ ${new Date(after.mtimeMs).toISOString()})`,
-      );
-    } else if (saveWait === "missing-settled") {
-      host.appendRuntimeLog(
-        profile.id,
-        "warning",
-        "World save file was not found before SaveWorld; waited before DoExit",
+          ? `World save confirmed on disk (${kind})`
+          : `World save confirmed (${kind} ${after.fileName} @ ${new Date(after.mtimeMs).toISOString()})`,
       );
     } else {
       host.appendRuntimeLog(
         profile.id,
         "warning",
-        "World save file was not updated after SaveWorld; continuing with DoExit",
+        handle.worldSave === null
+          ? "World save file did not appear after SaveWorld; continuing with DoExit"
+          : "World save file was not updated after SaveWorld; continuing with DoExit",
       );
     }
     return { phase: "saved", handle };

@@ -11,7 +11,7 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ### Fixed
 
-- **Stop** waits for the map `.ark` file to update after RCON `SaveWorld` before sending `DoExit`, so shutdown no longer races a still-flushing world save.
+- **Stop** waits for the map `.ark` file to appear or update after RCON `SaveWorld` (up to 3 minutes) before sending `DoExit`, so shutdown no longer races a still-flushing world save — including first saves on new maps.
 
 ## [0.29.0] - 2026-12-10
 

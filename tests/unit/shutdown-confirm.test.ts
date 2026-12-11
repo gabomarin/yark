@@ -19,7 +19,6 @@ import {
   waitForCleanShutdown,
   waitForWorldSaveUpdate,
   WORLD_SAVE_CONFIRM_TIMEOUT_MS,
-  WORLD_SAVE_MISSING_SETTLE_MS,
   type WorldSaveStamp,
 } from "@backend/infra/process/shutdown-confirm";
 
@@ -203,7 +202,27 @@ describe("waitForWorldSaveUpdate", () => {
     expect(t).toBeGreaterThanOrEqual(WORLD_SAVE_CONFIRM_TIMEOUT_MS);
   });
 
-  it("settles a fixed delay when no pre-save stamp exists", async () => {
+  it("returns created when the ark appears after a first SaveWorld", async () => {
+    let t = 0;
+    let after: WorldSaveStamp | null = null;
+    const result = await waitForWorldSaveUpdate({
+      before: null,
+      readStamp: () => after,
+      now: () => t,
+      sleep: async (ms) => {
+        t += ms;
+        if (t >= 30_000) {
+          after = { fileName: "Dragontopia_WP.ark", mtimeMs: 5_000 };
+        }
+      },
+      timeoutMs: WORLD_SAVE_CONFIRM_TIMEOUT_MS,
+      pollMs: 500,
+    });
+    expect(result).toBe("created");
+    expect(t).toBeGreaterThanOrEqual(30_000);
+  });
+
+  it("times out when a new map never writes an ark", async () => {
     let t = 0;
     const result = await waitForWorldSaveUpdate({
       before: null,
@@ -212,9 +231,11 @@ describe("waitForWorldSaveUpdate", () => {
       sleep: async (ms) => {
         t += ms;
       },
+      timeoutMs: WORLD_SAVE_CONFIRM_TIMEOUT_MS,
+      pollMs: 500,
     });
-    expect(result).toBe("missing-settled");
-    expect(t).toBe(WORLD_SAVE_MISSING_SETTLE_MS);
+    expect(result).toBe("timeout");
+    expect(t).toBeGreaterThanOrEqual(WORLD_SAVE_CONFIRM_TIMEOUT_MS);
   });
 });
 
@@ -249,6 +270,22 @@ describe("beginGracefulStop", () => {
     expect(host.commands).toEqual(["SaveWorld"]);
     expect(host.logs).toContain("World save file was not updated after SaveWorld; continuing with DoExit");
     expect(host.nowMs).toBeGreaterThanOrEqual(WORLD_SAVE_CONFIRM_TIMEOUT_MS);
+  });
+
+  it("waits until a missing ark appears before finishing SaveWorld", async () => {
+    const managed = managedProcess();
+    const created = { fileName: "Dragontopia_WP.ark", mtimeMs: 5_000 };
+    const host = stopHost(managed, () => "", {
+      readWorldSaveStamp: () => (host.nowMs >= 30_000 ? created : null),
+    });
+    await expect(beginGracefulStop(host, profile)).resolves.toEqual({
+      phase: "saved",
+      handle: stopHandle(managed.identity, null),
+    });
+    expect(host.commands).toEqual(["SaveWorld"]);
+    expect(host.logs.some((line) => line.includes("World save confirmed (created"))).toBe(true);
+    expect(host.nowMs).toBeGreaterThanOrEqual(30_000);
+    expect(host.nowMs).toBeLessThan(WORLD_SAVE_CONFIRM_TIMEOUT_MS);
   });
 });
 
