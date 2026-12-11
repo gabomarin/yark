@@ -26,8 +26,9 @@ export const SHUTDOWN_EXIT_TIMEOUT_MS = 10 * 60 * 1000;
  * After RCON SaveWorld, wait for `{map}.ark` to appear or its mtime to move
  * before DoExit. ASA acknowledges SaveWorld before the world file is rewritten;
  * sending DoExit immediately can start `Closing by request` without a durable
- * save (#700 removed the old fixed 8s settle). New maps under memory pressure
- * have been observed taking ~30s for the first flush, so the budget is generous.
+ * save (#700 removed the old fixed settle) and leave a light rollback of recent
+ * builds/position. Under memory pressure an existing world rewrite has been
+ * observed at ~30s, so the confirm budget is generous.
  */
 export const WORLD_SAVE_CONFIRM_TIMEOUT_MS = 3 * 60_000;
 
