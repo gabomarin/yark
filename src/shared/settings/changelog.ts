@@ -33,7 +33,7 @@ export const changelog: ChangelogEntry[] = [
       {
         title: "Fixed",
         items: [
-          "Stop waits for the world `.ark` file to finish saving after SaveWorld (up to 3 minutes) before DoExit, so a slow flush under memory pressure no longer rolls back recent builds or position.",
+          "Stop waits for the world `.ark` file to finish saving after SaveWorld (up to 3 minutes) before DoExit, or continues if that file was already written in the last 30 seconds, so a slow flush under memory pressure no longer rolls back recent builds or position.",
         ],
       },
     ],
