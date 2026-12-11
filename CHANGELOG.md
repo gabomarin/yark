@@ -9,9 +9,11 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-11
+
 ### Fixed
 
-- **Stop** waits for the map `.ark` file to appear or update after RCON `SaveWorld` (up to 3 minutes) before sending `DoExit`, so a slow world rewrite under memory pressure no longer races shutdown into a light rollback.
+- **Stop** waits for the map `.ark` file to appear or update after RCON `SaveWorld` (up to 3 minutes) before sending `DoExit`, so a slow world rewrite under memory pressure no longer races shutdown into a light rollback (#737).
 
 ## [0.29.0] - 2026-12-10
 
