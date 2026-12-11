@@ -19,6 +19,7 @@ import {
   waitForCleanShutdown,
   waitForWorldSaveUpdate,
   WORLD_SAVE_CONFIRM_TIMEOUT_MS,
+  WORLD_SAVE_RECENT_OK_MS,
   type WorldSaveStamp,
 } from "@backend/infra/process/shutdown-confirm";
 
@@ -165,8 +166,9 @@ const profile = { id: "srv-1", installDir: "C:\\ARK" } as ServerProfile;
 
 describe("waitForWorldSaveUpdate", () => {
   it("returns updated when the ark mtime moves", async () => {
-    const before = { fileName: "LostColony_WP.ark", mtimeMs: 1_000 };
-    let t = 0;
+    const start = 1_000_000;
+    const before = { fileName: "LostColony_WP.ark", mtimeMs: start - 120_000 };
+    let t = start;
     let after: WorldSaveStamp | null = before;
     const result = await waitForWorldSaveUpdate({
       before,
@@ -174,20 +176,42 @@ describe("waitForWorldSaveUpdate", () => {
       now: () => t,
       sleep: async (ms) => {
         t += ms;
-        if (t >= 1_000) {
-          after = { fileName: "LostColony_WP.ark", mtimeMs: 2_000 };
+        if (t >= start + 1_000) {
+          after = { fileName: "LostColony_WP.ark", mtimeMs: t };
         }
       },
       timeoutMs: 10_000,
       pollMs: 500,
     });
     expect(result).toBe("updated");
-    expect(t).toBeGreaterThanOrEqual(1_000);
+    expect(t).toBeGreaterThanOrEqual(start + 1_000);
   });
 
-  it("times out when the ark mtime never moves", async () => {
-    const before = { fileName: "LostColony_WP.ark", mtimeMs: 1_000 };
-    let t = 0;
+  it("returns recent after timeout when the ark stayed within 30s", async () => {
+    const start = 1_000_000;
+    const timeoutMs = 2_000;
+    // Fixed stamp: never newer than before, but ≤30s old when the wait ends.
+    const before = { fileName: "LostColony_WP.ark", mtimeMs: start + timeoutMs - 8_000 };
+    let t = start;
+    const result = await waitForWorldSaveUpdate({
+      before,
+      readStamp: () => before,
+      now: () => t,
+      sleep: async (ms) => {
+        t += ms;
+      },
+      timeoutMs,
+      pollMs: 500,
+    });
+    expect(result).toBe("recent");
+    expect(t).toBeGreaterThanOrEqual(start + timeoutMs);
+    expect(t - before.mtimeMs).toBeLessThanOrEqual(WORLD_SAVE_RECENT_OK_MS);
+  });
+
+  it("times out when the ark mtime never moves and is older than 30s", async () => {
+    const start = 1_000_000;
+    const before = { fileName: "LostColony_WP.ark", mtimeMs: start - 120_000 };
+    let t = start;
     const result = await waitForWorldSaveUpdate({
       before,
       readStamp: () => before,
@@ -199,11 +223,11 @@ describe("waitForWorldSaveUpdate", () => {
       pollMs: 500,
     });
     expect(result).toBe("timeout");
-    expect(t).toBeGreaterThanOrEqual(WORLD_SAVE_CONFIRM_TIMEOUT_MS);
+    expect(t).toBeGreaterThanOrEqual(start + WORLD_SAVE_CONFIRM_TIMEOUT_MS);
   });
 
   it("returns created when the ark appears after a first SaveWorld", async () => {
-    let t = 0;
+    let t = 1_000_000;
     let after: WorldSaveStamp | null = null;
     const result = await waitForWorldSaveUpdate({
       before: null,
@@ -211,19 +235,19 @@ describe("waitForWorldSaveUpdate", () => {
       now: () => t,
       sleep: async (ms) => {
         t += ms;
-        if (t >= 30_000) {
-          after = { fileName: "Dragontopia_WP.ark", mtimeMs: 5_000 };
+        if (t >= 1_030_000) {
+          after = { fileName: "Dragontopia_WP.ark", mtimeMs: t };
         }
       },
       timeoutMs: WORLD_SAVE_CONFIRM_TIMEOUT_MS,
       pollMs: 500,
     });
     expect(result).toBe("created");
-    expect(t).toBeGreaterThanOrEqual(30_000);
+    expect(t).toBeGreaterThanOrEqual(1_030_000);
   });
 
   it("times out when a new map never writes an ark", async () => {
-    let t = 0;
+    let t = 1_000_000;
     const result = await waitForWorldSaveUpdate({
       before: null,
       readStamp: () => null,
@@ -235,18 +259,20 @@ describe("waitForWorldSaveUpdate", () => {
       pollMs: 500,
     });
     expect(result).toBe("timeout");
-    expect(t).toBeGreaterThanOrEqual(WORLD_SAVE_CONFIRM_TIMEOUT_MS);
+    expect(t).toBeGreaterThanOrEqual(1_000_000 + WORLD_SAVE_CONFIRM_TIMEOUT_MS);
   });
 });
 
 describe("beginGracefulStop", () => {
   it("sends SaveWorld, waits for the ark update, and does not DoExit yet", async () => {
     const managed = managedProcess();
-    const before = { fileName: "LostColony_WP.ark", mtimeMs: 1_000 };
-    const after = { fileName: "LostColony_WP.ark", mtimeMs: 2_000 };
+    const start = 1_000_000;
+    const before = { fileName: "LostColony_WP.ark", mtimeMs: start - 120_000 };
     const host = stopHost(managed, () => `${CLOSING}\n${MUTEX}`, {
-      readWorldSaveStamp: () => (host.nowMs >= 500 ? after : before),
+      readWorldSaveStamp: () =>
+        host.nowMs >= start + 500 ? { fileName: "LostColony_WP.ark", mtimeMs: host.nowMs } : before,
     });
+    host.nowMs = start;
     await expect(beginGracefulStop(host, profile)).resolves.toEqual({
       phase: "saved",
       handle: stopHandle(managed.identity, before),
@@ -257,35 +283,60 @@ describe("beginGracefulStop", () => {
     expect(host.terminateManaged).not.toHaveBeenCalled();
   });
 
-  it("continues after SaveWorld when the ark mtime never updates", async () => {
+  it("accepts a recent ark only after the confirm wait times out", async () => {
     const managed = managedProcess();
-    const before = { fileName: "LostColony_WP.ark", mtimeMs: 1_000 };
+    const start = 1_000_000;
+    // Fixed stamp: never newer than before, but ≤30s old when the 3min confirm ends.
+    const before = {
+      fileName: "LostColony_WP.ark",
+      mtimeMs: start + WORLD_SAVE_CONFIRM_TIMEOUT_MS - 8_000,
+    };
     const host = stopHost(managed, () => "", {
       readWorldSaveStamp: () => before,
     });
+    host.nowMs = start;
+    await expect(beginGracefulStop(host, profile)).resolves.toEqual({
+      phase: "saved",
+      handle: stopHandle(managed.identity, before),
+    });
+    expect(host.commands).toEqual(["SaveWorld"]);
+    expect(host.logs.some((line) => line.includes("World save confirmed (recent"))).toBe(true);
+    expect(host.nowMs).toBeGreaterThanOrEqual(start + WORLD_SAVE_CONFIRM_TIMEOUT_MS);
+  });
+
+  it("continues after SaveWorld when the ark mtime never updates", async () => {
+    const managed = managedProcess();
+    const start = 1_000_000;
+    const before = { fileName: "LostColony_WP.ark", mtimeMs: start - 120_000 };
+    const host = stopHost(managed, () => "", {
+      readWorldSaveStamp: () => before,
+    });
+    host.nowMs = start;
     await expect(beginGracefulStop(host, profile)).resolves.toEqual({
       phase: "saved",
       handle: stopHandle(managed.identity, before),
     });
     expect(host.commands).toEqual(["SaveWorld"]);
     expect(host.logs).toContain("World save file was not updated after SaveWorld; continuing with DoExit");
-    expect(host.nowMs).toBeGreaterThanOrEqual(WORLD_SAVE_CONFIRM_TIMEOUT_MS);
+    expect(host.nowMs).toBeGreaterThanOrEqual(start + WORLD_SAVE_CONFIRM_TIMEOUT_MS);
   });
 
   it("waits until a missing ark appears before finishing SaveWorld", async () => {
     const managed = managedProcess();
-    const created = { fileName: "Dragontopia_WP.ark", mtimeMs: 5_000 };
+    const start = 1_000_000;
     const host = stopHost(managed, () => "", {
-      readWorldSaveStamp: () => (host.nowMs >= 30_000 ? created : null),
+      readWorldSaveStamp: () =>
+        host.nowMs >= start + 30_000 ? { fileName: "Dragontopia_WP.ark", mtimeMs: host.nowMs } : null,
     });
+    host.nowMs = start;
     await expect(beginGracefulStop(host, profile)).resolves.toEqual({
       phase: "saved",
       handle: stopHandle(managed.identity, null),
     });
     expect(host.commands).toEqual(["SaveWorld"]);
     expect(host.logs.some((line) => line.includes("World save confirmed (created"))).toBe(true);
-    expect(host.nowMs).toBeGreaterThanOrEqual(30_000);
-    expect(host.nowMs).toBeLessThan(WORLD_SAVE_CONFIRM_TIMEOUT_MS);
+    expect(host.nowMs).toBeGreaterThanOrEqual(start + 30_000);
+    expect(host.nowMs).toBeLessThan(start + WORLD_SAVE_CONFIRM_TIMEOUT_MS);
   });
 });
 

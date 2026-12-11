@@ -163,9 +163,16 @@ export async function beginGracefulStop(
       before: handle.worldSave,
       readStamp: () => host.readWorldSaveStamp(profile),
     });
-    if (saveWait === "updated" || saveWait === "created") {
+    if (saveWait === "updated" || saveWait === "created" || saveWait === "recent") {
       const after = host.readWorldSaveStamp(profile);
-      const kind = saveWait === "created" ? "created" : "updated";
+      let kind: "created" | "recent" | "updated";
+      if (saveWait === "created") {
+        kind = "created";
+      } else if (saveWait === "recent") {
+        kind = "recent";
+      } else {
+        kind = "updated";
+      }
       host.appendRuntimeLog(
         profile.id,
         "system",

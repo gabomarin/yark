@@ -27,6 +27,18 @@ const DEFAULT_RECENT_CHANGELOG_LIMIT = 8;
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.29.1",
+    date: "2026-12-11",
+    sections: [
+      {
+        title: "Fixed",
+        items: [
+          "Stop waits for the world `.ark` file to finish saving after SaveWorld (up to 3 minutes) before DoExit. If that wait times out but the file was written in the last 30 seconds, Stop still continues — so a slow flush under memory pressure no longer rolls back a large stretch of builds or position.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-10",
     sections: [

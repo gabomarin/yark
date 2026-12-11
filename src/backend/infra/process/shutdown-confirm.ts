@@ -32,6 +32,13 @@ export const SHUTDOWN_EXIT_TIMEOUT_MS = 10 * 60 * 1000;
  */
 export const WORLD_SAVE_CONFIRM_TIMEOUT_MS = 3 * 60_000;
 
+/**
+ * After the confirm wait times out, accept `{map}.ark` if it was written within
+ * this window (≤30s residual rollback). Not used as an early exit — Stop still
+ * waits for mtime/appear first so DoExit does not race an in-flight SaveWorld.
+ */
+export const WORLD_SAVE_RECENT_OK_MS = 30_000;
+
 /** Poll interval while waiting for `{map}.ark` after SaveWorld. */
 const WORLD_SAVE_CONFIRM_POLL_MS = 500;
 
@@ -119,7 +126,7 @@ export interface ShutdownWaitClock {
 
 export type ShutdownWaitResult = "exited" | "log-closed" | "timeout";
 
-export type WorldSaveWaitResult = "updated" | "created" | "timeout";
+export type WorldSaveWaitResult = "updated" | "created" | "recent" | "timeout";
 
 export interface WorldSaveWaitClock {
   before: WorldSaveStamp | null;
@@ -128,18 +135,27 @@ export interface WorldSaveWaitClock {
   now: () => number;
   timeoutMs?: number;
   pollMs?: number;
+  recentOkMs?: number;
+}
+
+function isRecentWorldSave(stamp: WorldSaveStamp, nowMs: number, recentOkMs: number): boolean {
+  const ageMs = nowMs - stamp.mtimeMs;
+  return ageMs >= 0 && ageMs <= recentOkMs;
 }
 
 /**
- * Wait until `{map}.ark` appears (first save on a new map) or becomes newer than
- * the pre-SaveWorld stamp. Times out after {@link WORLD_SAVE_CONFIRM_TIMEOUT_MS}.
+ * Wait until `{map}.ark` appears or becomes newer than the pre-SaveWorld stamp.
+ * If that confirm times out and the file is already within
+ * {@link WORLD_SAVE_RECENT_OK_MS}, return `recent` instead of `timeout`.
  */
 export async function waitForWorldSaveUpdate(input: WorldSaveWaitClock): Promise<WorldSaveWaitResult> {
   const timeoutMs = input.timeoutMs ?? WORLD_SAVE_CONFIRM_TIMEOUT_MS;
   const pollMs = input.pollMs ?? WORLD_SAVE_CONFIRM_POLL_MS;
+  const recentOkMs = input.recentOkMs ?? WORLD_SAVE_RECENT_OK_MS;
   const deadline = input.now() + timeoutMs;
   for (;;) {
     const after = input.readStamp();
+    const nowMs = input.now();
     if (input.before === null) {
       if (after !== null) {
         return "created";
@@ -147,7 +163,10 @@ export async function waitForWorldSaveUpdate(input: WorldSaveWaitClock): Promise
     } else if (after !== null && after.mtimeMs > input.before.mtimeMs) {
       return "updated";
     }
-    if (input.now() >= deadline) {
+    if (nowMs >= deadline) {
+      if (after !== null && isRecentWorldSave(after, nowMs, recentOkMs)) {
+        return "recent";
+      }
       return "timeout";
     }
     await input.sleep(pollMs);
