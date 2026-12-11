@@ -33,10 +33,9 @@ export const SHUTDOWN_EXIT_TIMEOUT_MS = 10 * 60 * 1000;
 export const WORLD_SAVE_CONFIRM_TIMEOUT_MS = 3 * 60_000;
 
 /**
- * If `{map}.ark` was already written within this window, treat the disk save as
- * good enough for DoExit (≤30s of possible rollback is acceptable). Also covers
- * a flush that rewrote the file without bumping mtime past the pre-SaveWorld
- * stamp (coarse filesystem resolution).
+ * After the confirm wait times out, accept `{map}.ark` if it was written within
+ * this window (≤30s residual rollback). Not used as an early exit — Stop still
+ * waits for mtime/appear first so DoExit does not race an in-flight SaveWorld.
  */
 export const WORLD_SAVE_RECENT_OK_MS = 30_000;
 
@@ -145,9 +144,9 @@ function isRecentWorldSave(stamp: WorldSaveStamp, nowMs: number, recentOkMs: num
 }
 
 /**
- * Wait until `{map}.ark` appears, becomes newer than the pre-SaveWorld stamp, or
- * is already within {@link WORLD_SAVE_RECENT_OK_MS} of now. Times out after
- * {@link WORLD_SAVE_CONFIRM_TIMEOUT_MS}.
+ * Wait until `{map}.ark` appears or becomes newer than the pre-SaveWorld stamp.
+ * If that confirm times out and the file is already within
+ * {@link WORLD_SAVE_RECENT_OK_MS}, return `recent` instead of `timeout`.
  */
 export async function waitForWorldSaveUpdate(input: WorldSaveWaitClock): Promise<WorldSaveWaitResult> {
   const timeoutMs = input.timeoutMs ?? WORLD_SAVE_CONFIRM_TIMEOUT_MS;
@@ -163,10 +162,11 @@ export async function waitForWorldSaveUpdate(input: WorldSaveWaitClock): Promise
       }
     } else if (after !== null && after.mtimeMs > input.before.mtimeMs) {
       return "updated";
-    } else if (after !== null && isRecentWorldSave(after, nowMs, recentOkMs)) {
-      return "recent";
     }
     if (nowMs >= deadline) {
+      if (after !== null && isRecentWorldSave(after, nowMs, recentOkMs)) {
+        return "recent";
+      }
       return "timeout";
     }
     await input.sleep(pollMs);

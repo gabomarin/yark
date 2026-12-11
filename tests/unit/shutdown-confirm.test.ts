@@ -187,9 +187,11 @@ describe("waitForWorldSaveUpdate", () => {
     expect(t).toBeGreaterThanOrEqual(start + 1_000);
   });
 
-  it("returns recent when the ark was already saved within 30s", async () => {
+  it("returns recent after timeout when the ark stayed within 30s", async () => {
     const start = 1_000_000;
-    const before = { fileName: "LostColony_WP.ark", mtimeMs: start - 10_000 };
+    const timeoutMs = 2_000;
+    // Fixed stamp: never newer than before, but ≤30s old when the wait ends.
+    const before = { fileName: "LostColony_WP.ark", mtimeMs: start + timeoutMs - 8_000 };
     let t = start;
     const result = await waitForWorldSaveUpdate({
       before,
@@ -198,12 +200,12 @@ describe("waitForWorldSaveUpdate", () => {
       sleep: async (ms) => {
         t += ms;
       },
-      timeoutMs: WORLD_SAVE_CONFIRM_TIMEOUT_MS,
+      timeoutMs,
       pollMs: 500,
     });
     expect(result).toBe("recent");
-    expect(t).toBe(start);
-    expect(start - before.mtimeMs).toBeLessThanOrEqual(WORLD_SAVE_RECENT_OK_MS);
+    expect(t).toBeGreaterThanOrEqual(start + timeoutMs);
+    expect(t - before.mtimeMs).toBeLessThanOrEqual(WORLD_SAVE_RECENT_OK_MS);
   });
 
   it("times out when the ark mtime never moves and is older than 30s", async () => {
@@ -281,10 +283,14 @@ describe("beginGracefulStop", () => {
     expect(host.terminateManaged).not.toHaveBeenCalled();
   });
 
-  it("accepts a recent ark without waiting the full confirm timeout", async () => {
+  it("accepts a recent ark only after the confirm wait times out", async () => {
     const managed = managedProcess();
     const start = 1_000_000;
-    const before = { fileName: "LostColony_WP.ark", mtimeMs: start - 8_000 };
+    // Fixed stamp: never newer than before, but ≤30s old when the 3min confirm ends.
+    const before = {
+      fileName: "LostColony_WP.ark",
+      mtimeMs: start + WORLD_SAVE_CONFIRM_TIMEOUT_MS - 8_000,
+    };
     const host = stopHost(managed, () => "", {
       readWorldSaveStamp: () => before,
     });
@@ -295,7 +301,7 @@ describe("beginGracefulStop", () => {
     });
     expect(host.commands).toEqual(["SaveWorld"]);
     expect(host.logs.some((line) => line.includes("World save confirmed (recent"))).toBe(true);
-    expect(host.nowMs).toBe(start);
+    expect(host.nowMs).toBeGreaterThanOrEqual(start + WORLD_SAVE_CONFIRM_TIMEOUT_MS);
   });
 
   it("continues after SaveWorld when the ark mtime never updates", async () => {
