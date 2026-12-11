@@ -31,7 +31,7 @@ export const SHUTDOWN_EXIT_TIMEOUT_MS = 10 * 60 * 1000;
 export const WORLD_SAVE_CONFIRM_TIMEOUT_MS = 60_000;
 
 /** Poll interval while waiting for `{map}.ark` after SaveWorld. */
-export const WORLD_SAVE_CONFIRM_POLL_MS = 500;
+const WORLD_SAVE_CONFIRM_POLL_MS = 500;
 
 /**
  * When the pre-SaveWorld stamp is missing, fall back to a fixed settle so DoExit
