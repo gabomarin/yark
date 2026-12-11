@@ -168,6 +168,15 @@ Game.ini Visual also has a Loot view on that row, beside Engrams, for `ConfigOve
 
 Save follows the open view. An error on an override blocks Save only while Overrides is open. Settings writes the other Game.ini keys, Points per level writes `OverridePlayerLevelEngramPoints`, and GameUserSettings.ini writes that file. A dot on another view means that view still has unsaved lines.
 
+## Pinned settings (#511)
+
+Configuration → INI Files can **pin** a visual setting for quick access. Pins are
+stored on this PC (not per server) and apply across profiles. The **Pinned**
+segment lists pinned keys from GameUserSettings.ini and Game.ini together; each
+row shows a GUS/Game badge. Pinned is visual-only (no raw text mode). Pin /
+unpin is a row control (`data-ini-row-pin`); the Pinned empty state explains
+when nothing is pinned yet.
+
 ## Effective settings engine (PINI-006 / #726)
 
 `src/shared/ini/effective-settings.ts` is the shared pure domain for

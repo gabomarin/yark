@@ -27,6 +27,25 @@ const DEFAULT_RECENT_CHANGELOG_LIMIT = 8;
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.29.0",
+    date: "2026-12-10",
+    sections: [
+      {
+        title: "Highlights",
+        items: [
+          "New server and edit can pick **Dragontopia** from the official Map list, with the same map art you see on the server card.",
+          "On Configuration → INI Files, pin settings you change often. Open **Pinned** to see those keys from GameUserSettings.ini and Game.ini together.",
+          "When Single Player settings are on, **Preview SP rates** shows difficulty and taming/breeding rates before Save. The configuration assistant Pace and Breeding steps show the INI value and the approx in-game rate.",
+          "On Ark Server API, Load, Unload, or Reload a plugin while the server is running (RCON). Add plugin zip can install a new plugin without stopping; replacing a loaded DLL still needs Unload or a stop.",
+        ],
+      },
+      {
+        title: "Changed",
+        items: ["Under the hood: Mantine 9.8, Electron 43.8.13, and React 19.3. Buttons keep the hand cursor."],
+      },
+    ],
+  },
+  {
     version: "0.28.0",
     date: "2026-11-25",
     sections: [

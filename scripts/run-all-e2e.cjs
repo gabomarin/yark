@@ -18,7 +18,9 @@ const windowsFileSuites =
   process.platform === "win32"
     ? [
         { name: "e2e:ini-visual", cmd: "npm run e2e:ini-visual" },
+        { name: "e2e:ini-pins", cmd: "npm run e2e:ini-pins" },
         { name: "e2e:ini-conflict", cmd: "npm run e2e:ini-conflict" },
+        { name: "e2e:official-maps", cmd: "npm run e2e:official-maps" },
         { name: "e2e:cluster-tribute", cmd: "npm run e2e:cluster-tribute" },
         { name: "e2e:backup-restore", cmd: "npm run e2e:backup-restore" },
         { name: "e2e:hosted-resources", cmd: "npm run e2e:hosted-resources" },

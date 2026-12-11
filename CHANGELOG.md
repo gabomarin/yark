@@ -9,6 +9,8 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-10
+
 ### Added
 
 - Official map picker includes **Dragontopia** (`Dragontopia_WP`) with bundled map art for create/edit and server list thumbs.
@@ -21,6 +23,10 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 - Ark Server API **Add plugin zip** works while the server is running (AsaApi’s place-then-`plugins.load` path); replacing a loaded DLL still needs Unload or a stop, and Off/delete stay stop-gated (#544).
 - Dependencies: Mantine and mantine-datatable **9.8**, Electron **43.8.13**, React **19.3**, plus electron-builder/updater and tooling patches (knip, Playwright, Prettier, TypeScript-ESLint). Theme sets **cursorType pointer** so Button/ActionIcon keep the hand cursor after Mantine 9.8 stopped hardcoding it on UnstyledButton.
+
+### Docs
+
+- Operator docs and getyark.com cover Pinned INI settings, Preview SP rates, Dragontopia in the official map picker, and release E2E helpers (`e2e:ini-pins`, `e2e:official-maps`).
 
 ## [0.28.0] - 2026-11-25
 
