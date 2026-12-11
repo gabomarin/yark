@@ -9,6 +9,10 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Stop** waits for the map `.ark` file to update after RCON `SaveWorld` before sending `DoExit`, so shutdown no longer races a still-flushing world save.
+
 ## [0.29.0] - 2026-12-10
 
 ### Added

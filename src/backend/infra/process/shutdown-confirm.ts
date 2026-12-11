@@ -22,6 +22,23 @@ const SHUTDOWN_POLL_MS = 500;
  */
 export const SHUTDOWN_EXIT_TIMEOUT_MS = 10 * 60 * 1000;
 
+/**
+ * After RCON SaveWorld, wait for `{map}.ark` mtime to move before DoExit.
+ * ASA acknowledges SaveWorld before the world file is rewritten; sending DoExit
+ * immediately can start `Closing by request` without a durable save (#700
+ * removed the old fixed 8s settle).
+ */
+export const WORLD_SAVE_CONFIRM_TIMEOUT_MS = 60_000;
+
+/** Poll interval while waiting for `{map}.ark` after SaveWorld. */
+export const WORLD_SAVE_CONFIRM_POLL_MS = 500;
+
+/**
+ * When the pre-SaveWorld stamp is missing, fall back to a fixed settle so DoExit
+ * is not sent in the same RCON turn as SaveWorld.
+ */
+export const WORLD_SAVE_MISSING_SETTLE_MS = 8_000;
+
 export interface ShutdownLogState {
   /** DoExit was accepted. This is not proof the world file was written. */
   closingRequested: boolean;
@@ -105,6 +122,43 @@ export interface ShutdownWaitClock {
 }
 
 export type ShutdownWaitResult = "exited" | "log-closed" | "timeout";
+
+export type WorldSaveWaitResult = "updated" | "timeout" | "missing-settled";
+
+export interface WorldSaveWaitClock {
+  before: WorldSaveStamp | null;
+  readStamp: () => WorldSaveStamp | null;
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
+  timeoutMs?: number;
+  pollMs?: number;
+  missingSettleMs?: number;
+}
+
+/**
+ * Wait until `{map}.ark` is newer than the pre-SaveWorld stamp, or until the
+ * confirm timeout. When no stamp existed before SaveWorld, sleep the missing
+ * settle once so DoExit still follows a pause.
+ */
+export async function waitForWorldSaveUpdate(input: WorldSaveWaitClock): Promise<WorldSaveWaitResult> {
+  if (input.before === null) {
+    await input.sleep(input.missingSettleMs ?? WORLD_SAVE_MISSING_SETTLE_MS);
+    return "missing-settled";
+  }
+  const timeoutMs = input.timeoutMs ?? WORLD_SAVE_CONFIRM_TIMEOUT_MS;
+  const pollMs = input.pollMs ?? WORLD_SAVE_CONFIRM_POLL_MS;
+  const deadline = input.now() + timeoutMs;
+  for (;;) {
+    const after = input.readStamp();
+    if (after !== null && after.mtimeMs > input.before.mtimeMs) {
+      return "updated";
+    }
+    if (input.now() >= deadline) {
+      return "timeout";
+    }
+    await input.sleep(pollMs);
+  }
+}
 
 /**
  * After DoExit, wait until the process leaves. `Log file closed` is recorded
