@@ -271,4 +271,33 @@ describe("ServerModsTable", () => {
     await user.hover(screen.getByText("+1"));
     expect(await screen.findByRole("tooltip")).toHaveTextContent("General");
   });
+
+  it("scrolls the viewport to the top when scrollResetKey changes", () => {
+    const tableProps = {
+      rows,
+      mode: "discover" as const,
+      busyKey: null,
+      remoteSorted: true,
+      onInspect: vi.fn(),
+      onAdd: vi.fn(),
+      onToggle: vi.fn(),
+      onRemove: vi.fn(),
+      onOpenExternal: vi.fn(),
+    };
+    const { container, rerender } = render(
+      <AppProviders>
+        <ServerModsTable {...tableProps} scrollResetKey={1} />
+      </AppProviders>,
+    );
+    const viewport = container.querySelector('[class*="tableViewport"]');
+    expect(viewport).toBeInstanceOf(HTMLElement);
+    (viewport as HTMLElement).scrollTop = 240;
+
+    rerender(
+      <AppProviders>
+        <ServerModsTable {...tableProps} scrollResetKey={2} />
+      </AppProviders>,
+    );
+    expect((viewport as HTMLElement).scrollTop).toBe(0);
+  });
 });
