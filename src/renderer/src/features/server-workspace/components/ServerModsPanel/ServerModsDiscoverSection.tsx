@@ -207,6 +207,7 @@ export function ServerModsDiscoverSection(props: Props): ReactElement {
             rows={rows}
             mode="discover"
             busyKey={props.busyKey}
+            scrollResetKey={page}
             sortStatus={tableSortStatus}
             onSortStatusChange={(status) => {
               const accessor = String(status.columnAccessor);
@@ -233,7 +234,13 @@ export function ServerModsDiscoverSection(props: Props): ReactElement {
       </div>
       {showPagination ? (
         <div className={classes.paginationFooter}>
-          <Pagination value={page} total={pageCount} onChange={setPage} size="sm" />
+          <Pagination
+            value={page}
+            total={pageCount}
+            onChange={setPage}
+            size="sm"
+            aria-label="Catalog pages"
+          />
         </div>
       ) : null}
     </div>

@@ -40,14 +40,24 @@
   overflow: hidden;
 }
 
+/* Flex column so nested sectionLayout (Discover keep-alive wrapper, #639)
+ * still bounds `.tableViewport` and keeps `.paginationFooter` on screen. */
 .viewHost > * {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   min-width: 0;
+  overflow: hidden;
 }
 
 .viewHost > [hidden] {
   display: none !important;
+}
+
+.viewHost > * > .sectionLayout {
+  flex: 1;
+  min-height: 0;
 }
 
 .viewSelector {

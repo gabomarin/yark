@@ -12,8 +12,10 @@ import { buildServerModsTableColumns, isModRowBusy } from "./serverModsTableColu
 import { buildServerModsRowActions } from "./serverModsRowActions";
 import { dragReorderTooltip, LOAD_ORDER_SORT, ServerModsTableWrapper } from "./serverModsTableDrag";
 import { ServerModsViewSortBar } from "./ServerModsViewSortBar";
+import { toModRowSortStatus } from "./toModRowSortStatus";
+import { useScrollResetOnKey } from "./useScrollResetOnKey";
 import { useServerModsTableLoadOrder } from "./useServerModsTableLoadOrder";
-import { sortModRows, type ModRow, type ModRowSortAccessor, type ModRowSortStatus } from "./serverModsModel";
+import { sortModRows, type ModRow } from "./serverModsModel";
 import classes from "./ServerModsPanel.module.css";
 
 export { LOAD_ORDER_SORT };
@@ -58,22 +60,13 @@ interface Props {
   onSortStatusChange?: (status: DataTableSortStatus<ModRow>) => void;
   /** Discover: rows are already ordered by CurseForge — do not re-sort the page. */
   remoteSorted?: boolean;
+  /** Discover: scroll `.tableViewport` to top when the catalog page (or key) changes. */
+  scrollResetKey?: string | number;
   /** Server inventory multi-select (#635). Omit on Discover. */
   selectedRecords?: ModRow[];
   onSelectedRecordsChange?: (rows: ModRow[]) => void;
   /** When true, selection checkboxes stay visible but cannot change (bulk write). */
   selectionDisabled?: boolean;
-}
-
-function toSortStatus(status: DataTableSortStatus<ModRow>): ModRowSortStatus | null {
-  const accessor = String(status.columnAccessor);
-  if (accessor !== "name" && accessor !== "downloadCount" && accessor !== "updatedAt") {
-    return null;
-  }
-  return {
-    columnAccessor: accessor as ModRowSortAccessor,
-    direction: status.direction,
-  };
 }
 
 /**
@@ -98,11 +91,12 @@ export function ServerModsTable(props: Props): ReactElement {
 
   const records = useMemo(() => {
     if (props.remoteSorted) return props.rows;
-    return sortModRows(props.rows, toSortStatus(sortStatus));
+    return sortModRows(props.rows, toModRowSortStatus(sortStatus));
   }, [props.remoteSorted, props.rows, sortStatus]);
 
   const loadOrderIds = useMemo(() => props.loadOrderIds ?? [], [props.loadOrderIds]);
   const tableRootRef = useRef<HTMLDivElement | null>(null);
+  const tableViewportRef = useRef<HTMLDivElement | null>(null);
   const { persistLoadOrderMove, onTableKeyDown } = useServerModsTableLoadOrder({
     mode: props.mode,
     busyKey: props.busyKey,
@@ -112,6 +106,8 @@ export function ServerModsTable(props: Props): ReactElement {
     tableRootRef,
     rowsDependency: props.rows,
   });
+
+  useScrollResetOnKey(tableViewportRef, props.scrollResetKey);
 
   // Stable handler identities so column defs (and cell Menus) are not rebuilt on
   // every parent render from App status pushes.
@@ -366,7 +362,7 @@ export function ServerModsTable(props: Props): ReactElement {
           onApplySortAsLoadOrder={applySortAsLoadOrder}
         />
       ) : null}
-      <div className={classes.tableViewport}>
+      <div className={classes.tableViewport} ref={tableViewportRef}>
         {useDnD ? <DragDropContext onDragEnd={handleDragEnd}>{table}</DragDropContext> : table}
       </div>
     </div>

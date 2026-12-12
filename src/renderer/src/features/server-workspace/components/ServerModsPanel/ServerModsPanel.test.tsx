@@ -1072,4 +1072,29 @@ describe("ServerModsPanel", () => {
     await user.click(screen.getByRole("radio", { name: "Discover mods" }));
     expect(screen.getByRole("textbox", { name: "Search" })).toHaveValue("structures");
   });
+
+  it("shows Discover pagination and loads the next catalog page", async () => {
+    const api = installApi();
+    vi.mocked(api.searchMods).mockResolvedValue({
+      ok: true,
+      data: {
+        items: [superDetail],
+        pagination: { index: 0, pageSize: 20, resultCount: 1, totalCount: 45 },
+      },
+    });
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(screen.getByRole("radio", { name: "Discover mods" }));
+    await screen.findByText("Super Spyglass Plus");
+    const pagination = screen.getByLabelText("Catalog pages");
+    expect(within(pagination).getByRole("button", { name: "1" })).toHaveAttribute("data-active", "true");
+
+    await user.click(within(pagination).getByRole("button", { name: "2" }));
+    await waitFor(() => {
+      const calls = vi.mocked(api.searchMods).mock.calls;
+      const last = calls[calls.length - 1];
+      expect(last?.[1]).toMatchObject({ index: 20, pageSize: 20 });
+    });
+  });
 });
