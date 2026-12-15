@@ -1,5 +1,5 @@
 import { playerBackupDisplayName } from "@shared/backups/backup-player-meta";
-import { WHEN_RECENT_MS, formatRelativeTime, formatWhenLabel } from "@shared/format-log-datetime";
+import { formatWhenLabel } from "@shared/format-log-datetime";
 import { formatMapDisplayName } from "@shared/asa/map-identity";
 import type { BackupKind, BackupPolicy, BackupRecord, BackupType, ServerRuntimeInfo } from "@shared/types";
 
@@ -71,8 +71,6 @@ export function formatBackupHistoryTitle(backup: BackupRecord): string {
   return typeLabel;
 }
 
-export const BACKUP_WHEN_RECENT_MS = WHEN_RECENT_MS;
-export { formatRelativeTime };
 export const formatBackupWhenLabel = formatWhenLabel;
 
 export function formatSize(sizeBytes: number): string {
