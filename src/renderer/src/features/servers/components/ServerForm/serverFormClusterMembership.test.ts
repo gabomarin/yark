@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  countClusterPeers,
-  describeClusterMembershipChange,
-} from "./serverFormClusterMembership";
+import { countClusterPeers, describeClusterMembershipChange } from "./serverFormClusterMembership";
 
 describe("describeClusterMembershipChange (#695)", () => {
   it("is quiet when membership is unchanged", () => {
