@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatLogDateTime, formatLogDateTimeParts, formatWhenLabel } from "@shared/format-log-datetime";
+import {
+  WHEN_RECENT_MS,
+  formatLogDateTime,
+  formatLogDateTimeParts,
+  formatRelativeTime,
+  formatWhenLabel,
+} from "@shared/format-log-datetime";
 
 describe("formatLogDateTimeParts", () => {
   it("formats without ms", () => {
@@ -11,6 +17,18 @@ describe("formatLogDateTimeParts", () => {
   });
 });
 
+describe("formatRelativeTime", () => {
+  it("uses English relative phrases", () => {
+    const now = Date.parse("2026-09-02T18:00:00.000Z");
+    expect(formatRelativeTime("2026-09-02T17:50:00.000Z", now)).toBe("10 minutes ago");
+    expect(formatRelativeTime("2026-09-02T15:00:00.000Z", now)).toBe("3 hours ago");
+  });
+
+  it("returns the raw string for invalid ISO", () => {
+    expect(formatRelativeTime("not-a-date")).toBe("not-a-date");
+  });
+});
+
 describe("formatWhenLabel", () => {
   const now = Date.parse("2026-09-02T18:00:00.000Z");
 
@@ -19,6 +37,33 @@ describe("formatWhenLabel", () => {
     const label = formatWhenLabel(iso, now);
     expect(label.primary).toBe("6 hours ago");
     expect(label.tooltip).toBe(formatLogDateTime(iso));
+  });
+
+  it("shows absolute past the 24h threshold with relative tooltip", () => {
+    const iso = new Date(now - WHEN_RECENT_MS - 60_000).toISOString();
+    const label = formatWhenLabel(iso, now);
+    expect(label.primary).toBe(formatLogDateTime(iso));
+    expect(label.tooltip).toMatch(/ago|yesterday|day/i);
+  });
+
+  it("treats exactly 24 hours as absolute (not recent)", () => {
+    const iso = new Date(now - WHEN_RECENT_MS).toISOString();
+    const label = formatWhenLabel(iso, now);
+    expect(label.primary).toBe(formatLogDateTime(iso));
+  });
+
+  it("keeps relative just under 24 hours", () => {
+    const iso = new Date(now - WHEN_RECENT_MS + 60_000).toISOString();
+    const label = formatWhenLabel(iso, now);
+    expect(label.primary).toMatch(/ago|hour|minute|second|yesterday/i);
+    expect(label.primary).not.toMatch(/^\d{4}-\d{2}-\d{2}/);
+  });
+
+  it("returns the raw string for invalid ISO", () => {
+    expect(formatWhenLabel("nope")).toEqual({
+      primary: "nope",
+      tooltip: "nope",
+    });
   });
 });
 
