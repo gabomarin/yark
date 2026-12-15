@@ -680,5 +680,4 @@ describe("ServerWorkspacePage", () => {
     expect(onLeave).toHaveBeenCalledOnce();
     expect(window.api.updateServer).toHaveBeenCalled();
   });
-
 });
