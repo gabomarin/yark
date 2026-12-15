@@ -4,6 +4,7 @@ import type { KnownClusterOption } from "@features/clusters/knownClusterOptions"
 import type { ModMetadata, ServerProfile } from "@shared/types";
 import type { MapFieldChange } from "./ServerFormMapField";
 import { ServerFormClusterFields } from "./ServerFormClusterFields";
+import type { ClusterMembershipWarning } from "./serverFormClusterMembership";
 import { ServerFormIdentityHero } from "./ServerFormIdentityHero";
 import { ServerFormInstallPath } from "./ServerFormInstallPath";
 import { ServerFormMapField } from "./ServerFormMapField";
@@ -29,15 +30,14 @@ export interface ServerFormProfileFieldsProps {
   serverPassword: string;
   adminPassword: string;
   clusterId: string;
-  clusterDir: string;
   nameFolderError: string | null;
   resolvedInstallPreview: string;
   servers: ServerProfile[];
   knownClusters: KnownClusterOption[];
+  membershipWarnings?: ClusterMembershipWarning[];
   mapMods: ModMetadata[];
   mapFieldKey: string;
   browsingInstallDir: boolean;
-  browsingClusterDir: boolean;
   excludeServerId?: string;
   showStartup?: boolean;
   autoStart?: boolean;
@@ -62,9 +62,6 @@ export interface ServerFormProfileFieldsProps {
   onAdminPasswordChange: (value: string) => void;
   onSelectCreateCluster: (clusterId: string | null) => void;
   onOpenClusters?: () => void;
-  onBrowseClusterDir: () => void;
-  onClusterIdChange: (value: string) => void;
-  onClusterDirChange: (value: string) => void;
   onAutoStartChange?: (value: boolean) => void;
 }
 
@@ -164,14 +161,10 @@ export function ServerFormProfileFields(props: ServerFormProfileFieldsProps): Re
           isCreate={props.isCreate}
           knownClusters={props.knownClusters}
           clusterId={props.clusterId}
-          clusterDir={props.clusterDir}
           inputSize={props.inputSize}
-          browsingClusterDir={props.browsingClusterDir}
           onSelectCreateCluster={props.onSelectCreateCluster}
           onOpenClusters={props.onOpenClusters}
-          onClusterIdChange={props.onClusterIdChange}
-          onClusterDirChange={props.onClusterDirChange}
-          onBrowseClusterDir={props.onBrowseClusterDir}
+          membershipWarnings={props.membershipWarnings}
         />
       </ServerFormSection>
 

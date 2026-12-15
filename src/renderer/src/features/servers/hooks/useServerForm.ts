@@ -20,6 +20,11 @@ import {
   type CreatePortSuggestion,
   type ServerFormState,
 } from "../components/ServerForm/serverFormModel";
+import {
+  countClusterPeers,
+  describeClusterMembershipChange,
+  type ClusterMembershipWarning,
+} from "../components/ServerForm/serverFormClusterMembership";
 import { applyMapsSearchToProfileFields, type MapsSearchApplyPayload } from "../components/ServerForm/mapsSearchModel";
 import { listEnabledMapMods } from "../components/ServerForm/ServerFormMapField";
 
@@ -55,6 +60,7 @@ export function useServerForm(options: UseServerFormOptions): {
   moveDialogOpen: boolean;
   setMoveDialogOpen: (open: boolean) => void;
   knownClusters: ReturnType<typeof listKnownClusterOptions>;
+  membershipWarnings: ClusterMembershipWarning[];
   nameFolderError: string | null;
   resolvedInstallPreview: string;
   canSubmit: boolean;
@@ -148,13 +154,38 @@ export function useServerForm(options: UseServerFormOptions): {
     return () => onRegisterSave?.(null);
   }, [onRegisterSave]);
 
-  const knownClusters = useMemo(
-    () =>
-      listKnownClusterOptions(options.servers ?? [], {
-        extra: options.extraClusterOptions,
-      }),
-    [options.extraClusterOptions, options.servers],
-  );
+  const knownClusters = useMemo(() => {
+    const fromFleet = listKnownClusterOptions(options.servers ?? [], {
+      extra: options.extraClusterOptions,
+    });
+    // Keep the saved membership visible on edit even when the fleet snapshot is incomplete.
+    if (!isCreate && options.initial !== null) {
+      const savedId = options.initial.clusterId?.trim() ?? "";
+      const savedDir = options.initial.clusterDir?.trim() ?? "";
+      if (savedId.length > 0 && savedDir.length > 0 && !fromFleet.some((row) => row.clusterId === savedId)) {
+        return [
+          ...fromFleet,
+          {
+            clusterId: savedId,
+            clusterDir: savedDir,
+            label: `${savedId} · current profile`,
+          },
+        ];
+      }
+    }
+    return fromFleet;
+  }, [isCreate, options.extraClusterOptions, options.initial, options.servers]);
+
+  const membershipWarnings = useMemo((): ClusterMembershipWarning[] => {
+    if (isCreate || options.initial === null) return [];
+    const initialClusterId = options.initial.clusterId;
+    const nextClusterId = state.clusterId.trim().length > 0 ? state.clusterId.trim() : null;
+    return describeClusterMembershipChange({
+      initialClusterId,
+      nextClusterId,
+      peerCountOnInitial: countClusterPeers(options.servers ?? [], initialClusterId, options.initial.id),
+    });
+  }, [isCreate, options.initial, options.servers, state.clusterId]);
 
   const nameFolderError = useMemo(() => getServerFolderNameError(state.name), [state.name]);
 
@@ -378,6 +409,7 @@ export function useServerForm(options: UseServerFormOptions): {
     moveDialogOpen,
     setMoveDialogOpen,
     knownClusters,
+    membershipWarnings,
     nameFolderError,
     resolvedInstallPreview,
     canSubmit,

@@ -209,6 +209,10 @@ export function ClusterDetailPanel(props: Props): ReactElement {
               <Title order={3} size="h4">
                 {props.report.clusterId}
               </Title>
+              <Text size="xs" c="dimmed" maw={520}>
+                Launch and the in-game cluster list use each member’s profile Cluster ID. Editing Game.ini or
+                GameUserSettings.ini does not change it.
+              </Text>
               <Text size="xs" c="dimmed">
                 Checked {formatCheckedAt(props.report.checkedAt)}
               </Text>
