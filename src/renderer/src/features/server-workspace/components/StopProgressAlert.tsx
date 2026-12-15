@@ -5,7 +5,6 @@ import type { ServerStopProgress } from "@shared/types";
 
 /** Stable `data-*` hook for stop progress (#457). Value must stay stable. */
 const STOP_PROGRESS_ATTR = "data-stop-progress";
-export const STOP_PROGRESS_SELECTOR = "[data-stop-progress]";
 
 interface Props {
   progress: ServerStopProgress;
