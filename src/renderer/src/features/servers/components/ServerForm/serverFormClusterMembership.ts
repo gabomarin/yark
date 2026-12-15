@@ -14,20 +14,25 @@ export const CLUSTER_PROFILE_IDENTITY_COPY =
 
 /**
  * @param peerCountOnInitial Other fleet profiles that currently share `initialClusterId`
- *   (exclude the server being edited). Ignored when `initialClusterId` is null.
+ *   (exclude the server being edited). Ignored when `initialClusterId` is null or
+ *   `peerCountReliable` is false.
+ * @param peerCountReliable When false (incomplete fleet snapshot), skip sole/multi leave
+ *   copy so we do not mis-label membership.
  */
 export function describeClusterMembershipChange(input: {
   initialClusterId: string | null;
   nextClusterId: string | null;
   peerCountOnInitial: number;
+  peerCountReliable?: boolean;
 }): ClusterMembershipWarning[] {
   const initial = normalizeClusterId(input.initialClusterId);
   const next = normalizeClusterId(input.nextClusterId);
   if (initial === next) return [];
 
   const warnings: ClusterMembershipWarning[] = [];
+  const peerCountReliable = input.peerCountReliable !== false;
 
-  if (initial !== null) {
+  if (initial !== null && peerCountReliable) {
     if (input.peerCountOnInitial <= 0) {
       warnings.push({
         kind: "leave-sole",
@@ -62,6 +67,15 @@ export function describeClusterMembershipChange(input: {
   }
 
   return warnings;
+}
+
+/** Fleet list is usable for peer counts when it includes the profile being edited. */
+export function isClusterPeerCountReliable(
+  servers: ReadonlyArray<{ id: string }> | undefined,
+  editingServerId: string,
+): boolean {
+  if (servers === undefined || servers.length === 0) return false;
+  return servers.some((server) => server.id === editingServerId);
 }
 
 export function countClusterPeers(

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { countClusterPeers, describeClusterMembershipChange } from "./serverFormClusterMembership";
+import {
+  countClusterPeers,
+  describeClusterMembershipChange,
+  isClusterPeerCountReliable,
+} from "./serverFormClusterMembership";
 
 describe("describeClusterMembershipChange (#695)", () => {
   it("is quiet when membership is unchanged", () => {
@@ -55,6 +59,16 @@ describe("describeClusterMembershipChange (#695)", () => {
     expect(warnings.map((row) => row.kind)).toEqual(["join"]);
     expect(warnings[0]?.title).toMatch(/joins a cluster/i);
   });
+
+  it("skips sole/multi leave copy when peer counts are unreliable", () => {
+    const warnings = describeClusterMembershipChange({
+      initialClusterId: "alpha",
+      nextClusterId: "beta",
+      peerCountOnInitial: 0,
+      peerCountReliable: false,
+    });
+    expect(warnings.map((row) => row.kind)).toEqual(["join"]);
+  });
 });
 
 describe("countClusterPeers", () => {
@@ -68,5 +82,14 @@ describe("countClusterPeers", () => {
     expect(countClusterPeers(fleet, "alpha", "a")).toBe(1);
     expect(countClusterPeers(fleet, "alpha", undefined)).toBe(2);
     expect(countClusterPeers(fleet, null, "a")).toBe(0);
+  });
+});
+
+describe("isClusterPeerCountReliable", () => {
+  it("requires the edited profile to appear in the fleet snapshot", () => {
+    expect(isClusterPeerCountReliable(undefined, "a")).toBe(false);
+    expect(isClusterPeerCountReliable([], "a")).toBe(false);
+    expect(isClusterPeerCountReliable([{ id: "b" }], "a")).toBe(false);
+    expect(isClusterPeerCountReliable([{ id: "a" }, { id: "b" }], "a")).toBe(true);
   });
 });

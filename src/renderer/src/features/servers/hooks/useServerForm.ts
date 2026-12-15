@@ -23,6 +23,7 @@ import {
 import {
   countClusterPeers,
   describeClusterMembershipChange,
+  isClusterPeerCountReliable,
   type ClusterMembershipWarning,
 } from "../components/ServerForm/serverFormClusterMembership";
 import { applyMapsSearchToProfileFields, type MapsSearchApplyPayload } from "../components/ServerForm/mapsSearchModel";
@@ -158,32 +159,34 @@ export function useServerForm(options: UseServerFormOptions): {
     const fromFleet = listKnownClusterOptions(options.servers ?? [], {
       extra: options.extraClusterOptions,
     });
-    // Keep the saved membership visible on edit even when the fleet snapshot is incomplete.
-    if (!isCreate && options.initial !== null) {
-      const savedId = options.initial.clusterId?.trim() ?? "";
-      const savedDir = options.initial.clusterDir?.trim() ?? "";
-      if (savedId.length > 0 && savedDir.length > 0 && !fromFleet.some((row) => row.clusterId === savedId)) {
-        return [
-          ...fromFleet,
-          {
-            clusterId: savedId,
-            clusterDir: savedDir,
-            label: `${savedId} · current profile`,
-          },
-        ];
-      }
-    }
-    return fromFleet;
+    if (isCreate || options.initial === null) return fromFleet;
+    const savedId = options.initial.clusterId?.trim() ?? "";
+    if (savedId.length === 0) return fromFleet;
+    // Prefer this profile’s saved ID/dir over any fleet row with the same ID (dir mismatch)
+    // and keep an option even when clusterDir is empty so the Select does not show None.
+    const savedDir = options.initial.clusterDir?.trim() ?? "";
+    return [
+      ...fromFleet.filter((row) => row.clusterId !== savedId),
+      {
+        clusterId: savedId,
+        clusterDir: savedDir,
+        label: `${savedId} · current profile`,
+      },
+    ];
   }, [isCreate, options.extraClusterOptions, options.initial, options.servers]);
 
   const membershipWarnings = useMemo((): ClusterMembershipWarning[] => {
     if (isCreate || options.initial === null) return [];
     const initialClusterId = options.initial.clusterId;
     const nextClusterId = state.clusterId.trim().length > 0 ? state.clusterId.trim() : null;
+    const peerCountReliable = isClusterPeerCountReliable(options.servers, options.initial.id);
     return describeClusterMembershipChange({
       initialClusterId,
       nextClusterId,
-      peerCountOnInitial: countClusterPeers(options.servers ?? [], initialClusterId, options.initial.id),
+      peerCountOnInitial: peerCountReliable
+        ? countClusterPeers(options.servers ?? [], initialClusterId, options.initial.id)
+        : 0,
+      peerCountReliable,
     });
   }, [isCreate, options.initial, options.servers, state.clusterId]);
 
