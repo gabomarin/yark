@@ -55,13 +55,13 @@ export interface ServerCardMenuActionInput {
   onToggleEnabled?: () => void;
 }
 
-export interface ServerEnabledMenuState {
+interface ServerEnabledMenuState {
   label: string;
   disabled: boolean;
   title: string | undefined;
 }
 
-export function getServerEnabledMenuState(input: {
+function getServerEnabledMenuState(input: {
   enabled: boolean;
   active: boolean;
   steamCmdBusy: boolean;
