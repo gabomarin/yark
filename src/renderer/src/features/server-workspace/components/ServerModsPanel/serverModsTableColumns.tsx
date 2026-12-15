@@ -9,8 +9,6 @@ import type { ModLoadOrderMove, ModRow } from "./serverModsModel";
 import { isModsListBusy } from "./serverModsBusy";
 import classes from "./ServerModsPanel.module.css";
 
-export { MODS_REORDER_BUSY_KEY, isModsListBusy } from "./serverModsBusy";
-
 export function isModRowBusy(busyKey: string | null, row: ModRow): boolean {
   return (
     isModsListBusy(busyKey) ||
