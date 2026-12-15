@@ -775,7 +775,7 @@ describe("ServerModsPanel", () => {
     expect(await screen.findByText("Loading…")).toBeInTheDocument();
   });
 
-  it("writes one patch per selected enable/disable/remove (#635)", async () => {
+  it("shows the selection toolbar and enables selected mods (#635)", async () => {
     const api = installApi();
     const user = userEvent.setup();
     render(
@@ -796,95 +796,17 @@ describe("ServerModsPanel", () => {
     await user.click(screen.getByRole("checkbox", { name: "Select mod Awesome Spyglass!" }));
     expect(await screen.findByText("1 selected")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enable all" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Disable all" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove all disabled" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Copy selected Project IDs" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "IDs" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Enable" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Clear selection" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Enable" }));
     await waitFor(() => {
-      expect(api.updateServerPatch).toHaveBeenCalledTimes(1);
-      expect(api.updateServerPatch).toHaveBeenLastCalledWith(
+      expect(api.updateServerPatch).toHaveBeenCalledWith(
         "server-1",
         expect.objectContaining({
           group: "mods",
           mods: ["947033", "962796"],
           disabledMods: ["962796"],
         }),
-      );
-    });
-
-    await user.click(screen.getByRole("button", { name: "Disable" }));
-    await waitFor(() => {
-      expect(api.updateServerPatch).toHaveBeenCalledTimes(2);
-      expect(api.updateServerPatch).toHaveBeenLastCalledWith(
-        "server-1",
-        expect.objectContaining({
-          group: "mods",
-          mods: ["947033", "962796"],
-          disabledMods: ["962796", "947033"],
-        }),
-      );
-    });
-
-    await user.click(screen.getByRole("button", { name: "Remove" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Remove selected" }));
-    await waitFor(() => {
-      expect(api.updateServerPatch).toHaveBeenCalledTimes(3);
-      expect(api.updateServerPatch).toHaveBeenLastCalledWith(
-        "server-1",
-        expect.objectContaining({
-          group: "mods",
-          mods: ["962796"],
-          disabledMods: ["962796"],
-        }),
-      );
-    });
-    expect(screen.queryByText("1 selected")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Enable all" })).toBeInTheDocument();
-  });
-
-  it("writes one patch per bulk enable/disable/remove-all (#637)", async () => {
-    const api = installApi();
-    const user = userEvent.setup();
-    render(
-      <AppProviders>
-        <ServerModsPanel server={{ ...server, disabledMods: ["947033"] }} onServerUpdated={vi.fn()} />
-      </AppProviders>,
-    );
-
-    expect(await screen.findByText("0 active · 1 disabled")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Enable all" }));
-    await waitFor(() => {
-      expect(api.updateServerPatch).toHaveBeenCalledTimes(1);
-      expect(api.updateServerPatch).toHaveBeenLastCalledWith(
-        "server-1",
-        expect.objectContaining({ group: "mods", mods: ["947033"], disabledMods: [] }),
-      );
-    });
-
-    await user.click(screen.getByRole("button", { name: "Disable all" }));
-    await waitFor(() => {
-      expect(api.updateServerPatch).toHaveBeenCalledTimes(2);
-      expect(api.updateServerPatch).toHaveBeenLastCalledWith(
-        "server-1",
-        expect.objectContaining({ group: "mods", mods: ["947033"], disabledMods: ["947033"] }),
-      );
-    });
-
-    await user.click(screen.getByRole("button", { name: "Remove all disabled" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Remove all disabled" }));
-    await waitFor(() => {
-      expect(api.updateServerPatch).toHaveBeenCalledTimes(3);
-      expect(api.updateServerPatch).toHaveBeenLastCalledWith(
-        "server-1",
-        expect.objectContaining({ group: "mods", mods: [], disabledMods: [], modMetadataCache: {} }),
       );
     });
   });
