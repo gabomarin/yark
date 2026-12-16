@@ -7,30 +7,56 @@ import {
 } from "@backend/domains/updates/steamcmd-public-build";
 
 const APP_INFO_FIXTURE = `
-"2430931"
+AppID : 2430930, change number : 42271258/42271258
+"999"
 {
-	"manifests"
+	"depots"
 	{
-		"public"
+		"branches"
 		{
-			"gid"		"8208885179862472208"
-			"size"		"14749536509"
+			"public"
+			{
+				"buildid"		"111"
+			}
 		}
 	}
 }
-"branches"
+"2430930"
 {
-	"public_test_realm"
+	"depots"
 	{
-		"buildid"		"26164521"
-		"timeupdated"		"1792778215"
-	}
-	"public"
-	{
-		"buildid"		"27425485"
-		"timeupdated"		"1797380689"
+		"2430931"
+		{
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"8208885179862472208"
+					"size"		"14749536509"
+					"buildid"		"999"
+				}
+			}
+		}
+		"branches"
+		{
+			"public_test_realm"
+			{
+				"buildid"		"26164521"
+				"timeupdated"		"1792778215"
+			}
+			"public"
+			{
+				"note"
+				{
+					"buildid"		"1"
+				}
+				"buildid"		"27425485"
+				"timeupdated"		"1797380689"
+			}
+		}
 	}
 }
+Unloading Steam API...OK
 `;
 
 describe("buildSteamCmdPublicBuildQueryArgs", () => {
@@ -45,8 +71,13 @@ describe("buildSteamCmdPublicBuildQueryArgs", () => {
 });
 
 describe("parseSteamCmdPublicBuildId", () => {
-  it("reads the public branch buildid and ignores depot manifests and the test realm", () => {
+  it("reads app 2430930 depots.branches.public and ignores other buildids", () => {
     expect(parseSteamCmdPublicBuildId(APP_INFO_FIXTURE)).toBe("27425485");
+  });
+
+  it("returns null when the public buildid is not numeric", () => {
+    const output = `"2430930" { "depots" { "branches" { "public" { "buildid" "latest" } } } }`;
+    expect(parseSteamCmdPublicBuildId(output)).toBeNull();
   });
 
   it("returns null when branches are missing", () => {
