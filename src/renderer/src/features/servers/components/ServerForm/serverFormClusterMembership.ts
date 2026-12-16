@@ -43,8 +43,7 @@ export function describeClusterMembershipChange(input: {
             : `This is the only server on “${initial}”. It will leave that cluster.`,
       });
     } else {
-      const others =
-        input.peerCountOnInitial === 1 ? "The other server keeps" : "The other servers keep";
+      const others = input.peerCountOnInitial === 1 ? "The other server keeps" : "The other servers keep";
       warnings.push({
         kind: "leave-multi",
         title: "Leaves this cluster",
