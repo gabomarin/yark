@@ -170,7 +170,7 @@ export function useServerForm(options: UseServerFormOptions): {
       {
         clusterId: savedId,
         clusterDir: savedDir,
-        label: `${savedId} · current profile`,
+        label: `${savedId} · this server`,
       },
     ];
   }, [isCreate, options.extraClusterOptions, options.initial, options.servers]);

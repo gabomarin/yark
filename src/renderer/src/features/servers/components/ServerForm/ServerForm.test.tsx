@@ -331,7 +331,7 @@ describe("ServerForm", () => {
     );
 
     expect(screen.getByRole("combobox", { name: /^cluster$/i })).toBeInTheDocument();
-    expect(screen.getByText(/in-game cluster list use this profile Cluster ID/i)).toBeInTheDocument();
+    expect(screen.getByText(/ARK uses this Cluster ID when the server starts/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^cluster id$/i)).toHaveValue("alpha");
     expect(screen.getByText("C:\\ark_servers\\cluster\\alpha")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^browse$/i })).not.toBeInTheDocument();
@@ -416,8 +416,8 @@ describe("ServerForm", () => {
 
     await user.click(screen.getByRole("combobox", { name: /^cluster$/i }));
     await user.click(await screen.findByRole("option", { name: /beta · via beta island/i }));
-    expect(screen.getByText(/leaves the current cluster/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 other server still uses/i)).toBeInTheDocument();
+    expect(screen.getByText(/leaves this cluster/i)).toBeInTheDocument();
+    expect(screen.getByText(/other server keeps/i)).toBeInTheDocument();
     expect(screen.getByText(/joins another cluster/i)).toBeInTheDocument();
   });
 

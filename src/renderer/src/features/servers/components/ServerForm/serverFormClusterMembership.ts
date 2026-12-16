@@ -10,7 +10,7 @@ export type ClusterMembershipWarning = {
 };
 
 export const CLUSTER_PROFILE_IDENTITY_COPY =
-  "Launch and the in-game cluster list use this profile Cluster ID. Editing Game.ini or GameUserSettings.ini does not change it.";
+  "ARK uses this Cluster ID when the server starts. Editing Game.ini or GameUserSettings.ini does not change it.";
 
 /**
  * @param peerCountOnInitial Other fleet profiles that currently share `initialClusterId`
@@ -39,21 +39,16 @@ export function describeClusterMembershipChange(input: {
         title: "Only server on this cluster",
         message:
           next === null
-            ? `This was the only server on “${initial}”. Choosing None leaves that Cluster ID unused in YARK until another server joins it.`
-            : `This was the only server on “${initial}”. Choosing another cluster leaves that Cluster ID unused in YARK until another server joins it.`,
+            ? `This is the only server on “${initial}”. None removes it from that cluster.`
+            : `This is the only server on “${initial}”. It will leave that cluster.`,
       });
     } else {
-      const peers =
-        input.peerCountOnInitial === 1
-          ? "1 other server still uses"
-          : `${input.peerCountOnInitial} other servers still use`;
+      const others =
+        input.peerCountOnInitial === 1 ? "The other server keeps" : "The other servers keep";
       warnings.push({
         kind: "leave-multi",
-        title: "Leaves the current cluster",
-        message:
-          next === null
-            ? `Saving None means this server leaves “${initial}”. ${peers} that ID. Renaming every member at once is tracked as #171.`
-            : `Saving this change means this server leaves “${initial}”. ${peers} that ID. Renaming every member at once is tracked as #171.`,
+        title: "Leaves this cluster",
+        message: `This server will leave “${initial}”. ${others} that Cluster ID.`,
       });
     }
   }
@@ -61,8 +56,8 @@ export function describeClusterMembershipChange(input: {
   if (next !== null) {
     warnings.push({
       kind: "join",
-      title: initial === null ? "Joins a cluster" : "Joins another cluster",
-      message: `Cluster ID and shared folder will match “${next}”. This does not copy INI from other members.`,
+      title: initial === null ? "Joins this cluster" : "Joins another cluster",
+      message: `This server will use the Cluster ID and shared folder for “${next}”. Settings on the other maps stay as they are.`,
     });
   }
 

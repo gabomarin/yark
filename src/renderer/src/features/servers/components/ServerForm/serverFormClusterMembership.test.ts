@@ -34,7 +34,7 @@ describe("describeClusterMembershipChange (#695)", () => {
       peerCountOnInitial: 0,
     });
     expect(warnings.map((row) => row.kind)).toEqual(["leave-sole", "join"]);
-    expect(warnings[0]?.message).toMatch(/another cluster/i);
+    expect(warnings[0]?.message).toMatch(/leave that cluster/i);
     expect(warnings[1]?.message).toMatch(/beta/);
   });
 
@@ -45,9 +45,9 @@ describe("describeClusterMembershipChange (#695)", () => {
       peerCountOnInitial: 2,
     });
     expect(warnings.map((row) => row.kind)).toEqual(["leave-multi", "join"]);
-    expect(warnings[0]?.message).toMatch(/leaves/i);
-    expect(warnings[0]?.message).toMatch(/2 other servers/);
-    expect(warnings[0]?.message).toMatch(/#171/);
+    expect(warnings[0]?.message).toMatch(/will leave/i);
+    expect(warnings[0]?.message).toMatch(/other servers keep/i);
+    expect(warnings[0]?.message).not.toMatch(/#\d+/);
   });
 
   it("notes join when leaving None for a cluster", () => {
@@ -57,7 +57,7 @@ describe("describeClusterMembershipChange (#695)", () => {
       peerCountOnInitial: 0,
     });
     expect(warnings.map((row) => row.kind)).toEqual(["join"]);
-    expect(warnings[0]?.title).toMatch(/joins a cluster/i);
+    expect(warnings[0]?.title).toMatch(/joins this cluster/i);
   });
 
   it("skips sole/multi leave copy when peer counts are unreliable", () => {
