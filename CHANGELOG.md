@@ -9,6 +9,8 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ## [Unreleased]
 
+## [0.29.2] - 2026-12-15
+
 ### Changed
 
 - Discover mods scrolls the catalog table back to the top when you change page.

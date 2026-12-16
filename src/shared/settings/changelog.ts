@@ -27,6 +27,23 @@ const DEFAULT_RECENT_CHANGELOG_LIMIT = 8;
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.29.2",
+    date: "2026-12-15",
+    sections: [
+      {
+        title: "Changed",
+        items: ["On Discover mods, changing page scrolls the catalog table back to the top."],
+      },
+      {
+        title: "Fixed",
+        items: [
+          "On Overview, Check server updates reads the public dedicated build from SteamCMD when it is free, so a new build shows up even while api.steamcmd.net still lists the previous one. If SteamCMD is missing or busy, the check still uses that site.",
+          "On Discover mods, the catalog table scrolls again and keeps pagination visible after you switch back from Server mods.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.29.1",
     date: "2026-12-11",
     sections: [
