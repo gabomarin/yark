@@ -38,6 +38,7 @@ import {
 } from "./steamcmd-content-cache";
 import { CriticalJobRecoveryBlockedError, UpdatePerformer } from "./update-perform";
 import { SteamCmdRunner, type CommandResult, type SteamCmdFilesOperation } from "./steamcmd-run";
+import { querySteamCmdPublicBuildId } from "./steamcmd-public-build";
 import { SteamCmdProgressRuntime } from "./steamcmd-progress-runtime";
 import { UpdateQueueRuntime } from "./update-queue-runtime";
 import { SteamCmdInstall } from "./steamcmd-install";
@@ -57,6 +58,8 @@ function delay(ms: number): Promise<void> {
 export class UpdateService extends EventEmitter {
   private cancelRequested = false;
   private pauseRequested = false;
+  /** In-flight SteamCMD app-info query. File jobs wait for it so two steamcmd.exe do not overlap. */
+  private dedicatedPublicBuildQuery: Promise<string | null> | null = null;
   private readonly steamCmdInstall: SteamCmdInstall;
   private readonly progressRuntime: SteamCmdProgressRuntime;
   private readonly queueRuntime: UpdateQueueRuntime;
@@ -221,6 +224,31 @@ export class UpdateService extends EventEmitter {
   /** Facade for tests / queue host — discovery lives on {@link SteamCmdInstall}. */
   async findSteamCmdExecutable(): Promise<string | null> {
     return this.steamCmdInstall.findSteamCmdExecutable();
+  }
+
+  /**
+   * Public dedicated build from SteamCMD app info (`build <id>`), or null when
+   * SteamCMD is missing, busy with a download, or the query fails.
+   * Does not run `app_update`.
+   */
+  queryDedicatedPublicBuild(): Promise<string | null> {
+    if (this.dedicatedPublicBuildQuery !== null) {
+      return this.dedicatedPublicBuildQuery;
+    }
+    if (this.getSteamCmdStatus().busy) {
+      return Promise.resolve(null);
+    }
+    const executablePath = this.findSteamCmdExecutableCached();
+    if (executablePath === null) {
+      return Promise.resolve(null);
+    }
+    const pending = querySteamCmdPublicBuildId(executablePath).finally(() => {
+      if (this.dedicatedPublicBuildQuery === pending) {
+        this.dedicatedPublicBuildQuery = null;
+      }
+    });
+    this.dedicatedPublicBuildQuery = pending;
+    return pending;
   }
 
   async ensureSteamCmdReadyForOperator(
@@ -509,11 +537,14 @@ export class UpdateService extends EventEmitter {
     await this.queueRuntime.processQueue();
   }
 
-  private runSteamUpdate(
+  private async runSteamUpdate(
     installDir: string,
     operation: SteamCmdFilesOperation,
     serverId: string,
   ): Promise<CommandResult> {
+    if (this.dedicatedPublicBuildQuery !== null) {
+      await this.dedicatedPublicBuildQuery.catch(() => undefined);
+    }
     return this.steamCmdRunner.runSteamUpdate(installDir, operation, serverId);
   }
 

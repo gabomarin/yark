@@ -29,6 +29,7 @@ import { ConfigTransferService } from "../backend/domains/config/config-transfer
 import { ClusterIniTemplateRepository } from "../backend/infra/db/cluster-ini-template-repository";
 import { PendingServerIniRepository } from "../backend/infra/db/pending-server-ini-repository";
 import { InstanceService } from "../backend/domains/instances/instance-service";
+import { setDedicatedPublicBuildSource } from "../backend/domains/instances/official-ark-probe";
 import { runAutoStartOnLaunch } from "../backend/domains/instances/auto-start";
 import { isFilesJobOperation, isOccupyingFilesJobStatus } from "../shared/server/files-job-priority";
 import { OPEN_NATIVE_CONSOLE_SETTING_KEY, parseOpenNativeConsolePref } from "../shared/settings/open-native-console";
@@ -475,6 +476,7 @@ if (isPrimaryInstance) {
       join(userData, "update-logs"),
       join(userData, "steamcmd"),
     );
+    setDedicatedPublicBuildSource(() => updateService.queryDedicatedPublicBuild());
     const maintenanceService = new MaintenanceService(maintenanceRepo, repo, processManager, instances, updateService);
     const maintenanceScheduler = new MaintenanceScheduler(maintenanceService);
     const crashRecoveryService = new CrashRecoveryService(crashRecoveryRepo, repo, processManager, instances, locks);

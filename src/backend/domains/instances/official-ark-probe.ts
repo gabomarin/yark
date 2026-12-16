@@ -77,7 +77,36 @@ function extractOfficialBuildFromPayload(payload: unknown): string | null {
   return null;
 }
 
-function fetchOfficialArkBuild(): Promise<string | null> {
+/**
+ * When set, a cache miss asks this source first (SteamCMD app info).
+ * `null` means "not available right now" and the HTTP mirror is used.
+ */
+let dedicatedPublicBuildSource: (() => Promise<string | null>) | null = null;
+
+export function setDedicatedPublicBuildSource(source: (() => Promise<string | null>) | null): void {
+  dedicatedPublicBuildSource = source;
+}
+
+/**
+ * Prefer a direct SteamCMD public buildid. Fall back to the HTTP mirror when
+ * SteamCMD is missing, busy, or the info query fails.
+ */
+export async function resolveDedicatedPublicBuild(input: {
+  querySteamCmd: () => Promise<string | null>;
+  queryHttp: () => Promise<string | null>;
+}): Promise<string | null> {
+  try {
+    const fromSteamCmd = await input.querySteamCmd();
+    if (fromSteamCmd !== null && fromSteamCmd.trim().length > 0) {
+      return fromSteamCmd;
+    }
+  } catch {
+    // SteamCMD spawn/timeout — the HTTP mirror still answers the check.
+  }
+  return input.queryHttp();
+}
+
+function fetchOfficialArkBuildFromHttp(): Promise<string | null> {
   return new Promise((resolve) => {
     const req = get(asaSteamCmdInfoUrl(), (res) => {
       if ((res.statusCode ?? 500) >= 400) {
@@ -109,6 +138,14 @@ function fetchOfficialArkBuild(): Promise<string | null> {
     req.on("error", () => {
       resolve(null);
     });
+  });
+}
+
+function fetchOfficialArkBuild(): Promise<string | null> {
+  const querySteamCmd = dedicatedPublicBuildSource ?? (async () => null);
+  return resolveDedicatedPublicBuild({
+    querySteamCmd,
+    queryHttp: fetchOfficialArkBuildFromHttp,
   });
 }
 
