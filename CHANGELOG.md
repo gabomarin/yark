@@ -15,6 +15,7 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ### Fixed
 
+- **Check server updates** reads the public dedicated build from SteamCMD when it is free, so a new build is noticed even while api.steamcmd.net still shows the previous one. If SteamCMD is missing or busy, the check still uses that site.
 - Discover mods table scrolls again and keeps pagination visible after staying mounted when switching from Server mods (#639).
 
 ## [0.29.1] - 2026-12-11

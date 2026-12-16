@@ -110,13 +110,15 @@ Pre-update archives use backup type `pre_update` and kind `world`
 
 ## Update availability (not SteamCMD)
 
-| Signal               | Source                                                                                                              | Used for    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------- |
-| Local Steam build    | `{installDir}/steamapps/appmanifest_2430930.acf` → `build N` only (never shared SteamCMD / content-cache manifests) | Compare     |
-| Public Steam build   | `https://api.steamcmd.net/v1/info/2430930` (public branch `buildid`)                                                | Compare     |
-| Official ARK Version | Wildcard `https://cdn2.arkdedicated.com/asa/officialserverstatus.ini`                                               | **UI only** |
+| Signal               | Source                                                                                                                                                                                                           | Used for    |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| Local Steam build    | `{installDir}/steamapps/appmanifest_2430930.acf` → `build N` only (never shared SteamCMD / content-cache manifests)                                                                                              | Compare     |
+| Public Steam build   | SteamCMD `app_info_print` for `2430930` `branches` → `public` `buildid` when SteamCMD is installed and idle. `https://api.steamcmd.net/v1/info/2430930` when SteamCMD is missing, busy, or that info query fails | Compare     |
+| Official ARK Version | Wildcard `https://cdn2.arkdedicated.com/asa/officialserverstatus.ini`                                                                                                                                            | **UI only** |
 
-`isServerUpdateAvailable` / `getServerUpdateState` compare **Steam builds only**. Local build **≥** official counts as current (SteamCMD can finish before the public probe catches up — #490). Never treat runtime `ARK Version` vs an official/live server version as an update decision — staggered ASA rollouts make those non-equivalent.
+`isServerUpdateAvailable` / `getServerUpdateState` compare **Steam builds only**. Local build **≥** official counts as current (a lagged probe can trail a SteamCMD update that already finished — #490). Never treat runtime `ARK Version` vs an official/live server version as an update decision — staggered ASA rollouts make those non-equivalent.
+
+The public build probe prefers SteamCMD itself: `+login anonymous +app_info_update 1 +app_info_print 2430930 +quit`, with no `force_install_dir` and no `app_update`, so the check does not download or write an install. That query fills the same 15-minute cache (it is not run on the 5-minute timer while the cache is fresh). **Check server updates** still passes `forceOfficialCheck` and waits for a new answer. If SteamCMD is missing, already running a files job, or the info query fails, the probe uses `api.steamcmd.net`, which can lag behind the build SteamCMD would download.
 
 After Update/Verify, when the install-dir appmanifest is newer than `version.txt` / logs that feed the Version cell, the card keeps the **“Version refreshes after you start”** hint while Steam is already current so the UI does not look settled on a stale ARK label (#490).
 

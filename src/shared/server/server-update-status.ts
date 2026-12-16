@@ -17,9 +17,9 @@ function parseSteamBuildId(label: string | null | undefined): number | null {
  * `ARK Version` can differ between the downloadable dedicated and official
  * servers during staggered rollouts, so it does not decide updates.
  *
- * Local build **ahead of** the official probe counts as current: SteamCMD can
- * finish an update before `api.steamcmd.net` reflects the new public buildid
- * (#490 false-positive Update chrome).
+ * Local build **ahead of** the official probe counts as current: a SteamCMD
+ * update can finish before a lagged probe (the api.steamcmd.net fallback)
+ * reflects the new public buildid (#490 false-positive Update chrome).
  */
 export function getServerUpdateState(
   installation: ServerInstallationInfo | null | undefined,
