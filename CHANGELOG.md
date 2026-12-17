@@ -13,6 +13,7 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ### Changed
 
+- Edit server / Workspace → Server use the same **Cluster** select as create (known clusters + None), with inline warnings when you leave as the sole member, leave a multi-server cluster, or join another; cluster detail notes that launch uses the profile Cluster ID (#695).
 - Discover mods scrolls the catalog table back to the top when you change page.
 
 ### Fixed

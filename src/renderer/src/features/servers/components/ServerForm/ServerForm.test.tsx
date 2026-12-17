@@ -314,7 +314,7 @@ describe("ServerForm", () => {
     expect(onOpenClusters).toHaveBeenCalledOnce();
   });
 
-  it("keeps free-text cluster id and PathField cluster dir on edit (#178 / #222)", () => {
+  it("uses the known-cluster Select on edit with profile identity copy (#695)", () => {
     render(
       <AppProviders>
         <ServerForm
@@ -330,14 +330,95 @@ describe("ServerForm", () => {
       </AppProviders>,
     );
 
-    expect(screen.queryByRole("combobox", { name: /^cluster$/i })).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/cluster id/i)).toHaveValue("alpha");
+    expect(screen.getByRole("combobox", { name: /^cluster$/i })).toBeInTheDocument();
+    expect(screen.getByText(/ARK uses this Cluster ID when the server starts/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^cluster id$/i)).toHaveValue("alpha");
     expect(screen.getByText("C:\\ark_servers\\cluster\\alpha")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^browse$/i })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /shared cluster directory/i })).toHaveAttribute("aria-readonly", "true");
+    expect(screen.queryByRole("button", { name: /^browse$/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^save changes$/i })).toBeInTheDocument();
     expect(screen.getByText(/the island · 7777\/27015\/27020/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/game port/i)).toBeInTheDocument();
+  });
+
+  it("warns when the sole cluster member selects None (#695)", async () => {
+    const user = userEvent.setup();
+    render(
+      <AppProviders>
+        <ServerForm
+          initial={profile({
+            id: "srv-a",
+            name: "The Island",
+            clusterId: "alpha",
+            clusterDir: "C:\\ark_servers\\cluster\\alpha",
+          })}
+          servers={[
+            profile({
+              id: "srv-a",
+              name: "The Island",
+              clusterId: "alpha",
+              clusterDir: "C:\\ark_servers\\cluster\\alpha",
+            }),
+          ]}
+          onCancel={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      </AppProviders>,
+    );
+
+    await user.click(screen.getByRole("combobox", { name: /^cluster$/i }));
+    await user.click(await screen.findByRole("option", { name: /^none$/i }));
+    expect(screen.getByText(/only server on this cluster/i)).toBeInTheDocument();
+    expect(screen.getByText(/only server on “alpha”/i)).toBeInTheDocument();
+  });
+
+  it("warns when leaving a multi-member cluster for another (#695)", async () => {
+    const user = userEvent.setup();
+    render(
+      <AppProviders>
+        <ServerForm
+          initial={profile({
+            id: "srv-a",
+            name: "The Island",
+            clusterId: "alpha",
+            clusterDir: "C:\\ark_servers\\cluster\\alpha",
+          })}
+          servers={[
+            profile({
+              id: "srv-a",
+              name: "The Island",
+              clusterId: "alpha",
+              clusterDir: "C:\\ark_servers\\cluster\\alpha",
+            }),
+            profile({
+              id: "srv-b",
+              name: "Scorched",
+              clusterId: "alpha",
+              clusterDir: "C:\\ark_servers\\cluster\\alpha",
+              gamePort: 7779,
+              queryPort: 27017,
+              rconPort: 27022,
+            }),
+            profile({
+              id: "srv-c",
+              name: "Beta Island",
+              clusterId: "beta",
+              clusterDir: "C:\\ark_servers\\cluster\\beta",
+              gamePort: 7781,
+              queryPort: 27019,
+              rconPort: 27024,
+            }),
+          ]}
+          onCancel={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      </AppProviders>,
+    );
+
+    await user.click(screen.getByRole("combobox", { name: /^cluster$/i }));
+    await user.click(await screen.findByRole("option", { name: /beta · via beta island/i }));
+    expect(screen.getByText(/leaves this cluster/i)).toBeInTheDocument();
+    expect(screen.getByText(/other server keeps/i)).toBeInTheDocument();
+    expect(screen.getByText(/joins another cluster/i)).toBeInTheDocument();
   });
 
   it("suggests non-conflicting ports against the fleet (#55)", () => {
