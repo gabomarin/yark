@@ -10,13 +10,7 @@
 export type GracefulStopSaveOrigin = "stop" | "restart";
 
 export type SaveWorldOrigin =
-  | GracefulStopSaveOrigin
-  | "scheduled world backup"
-  | "manual backup"
-  | "player-connect backup"
-  | "player-disconnect backup"
-  | "maintenance wild-dino wipe"
-  | "manual RCON";
+  GracefulStopSaveOrigin | "scheduled world backup" | "manual backup" | "maintenance wild-dino wipe" | "manual RCON";
 
 interface DevSaveWorldLogSink {
   logDevSaveWorldOrigin?: (serverId: string, origin: SaveWorldOrigin, detail?: string) => void;

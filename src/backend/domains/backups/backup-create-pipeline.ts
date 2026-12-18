@@ -23,8 +23,6 @@ const RCON_HOST = "127.0.0.1";
 
 function backupFlushOrigin(type: BackupType): SaveWorldOrigin {
   if (type === "scheduled") return "scheduled world backup";
-  if (type === "player_connect") return "player-connect backup";
-  if (type === "player_disconnect") return "player-disconnect backup";
   return "manual backup";
 }
 
