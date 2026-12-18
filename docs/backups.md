@@ -258,7 +258,12 @@ after a real ASA start/stop cycle; see [e2e-validation.md](e2e-validation.md).
   scheduled creates for that server are **paused for the session only**
   (`policy.enabled` is unchanged). Pause clears on app restart; fleet alert
   `schedule_paused` and the server Backups tab banner surface the state.
-- Creates **world only** for the profile’s active `server.map`.
+- Creates **world only** for the profile’s active `server.map`. Copies the last
+  world ASA already wrote on disk (`AutoSavePeriodMinutes`) without sending RCON
+  `SaveWorld`, so schedule cycles do not force an extra world save or hitch
+  (#753). Operators who need an immediate flush use **Backup now** or **Stop**.
+  In unpackaged dev builds (`!app.isPackaged`), every RCON `SaveWorld` that YARK
+  sends writes `[dev] SaveWorld sent (origin: …)` to the server’s Runtime log.
 - World packaging resolves the live SavedArks folder by name:
   optional profile `mapSaveFolder` override → `{MapToken}` → strip trailing `_WP`
   (no sibling `.ark` hunt). A configured override is authoritative: YARK fails
@@ -382,7 +387,8 @@ After a successful `ini:save`, `createIniSaveBackup` debounces **2s** per server
 
 | Symptom                                          | Likely cause                                                   | What to check                                                            |
 | ------------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Hot backup looks stale                           | `SaveWorld` failed or RCON unreachable                         | Profile `rconPort` / `adminPassword`; process must be active for flush   |
+| Manual hot backup looks stale                    | `SaveWorld` failed or RCON unreachable                         | Profile `rconPort` / `adminPassword`; process must be active for flush   |
+| Scheduled backup lags live memory                | By design — schedule copies the last on-disk autosave          | Check `AutoSavePeriodMinutes`, or use **Backup now** / **Stop** to flush |
 | No scheduled backups                             | Policy off, interval not elapsed, or server not running        | `enabled`, `intervalMinutes`, runtime status                             |
 | Stopped server shows “never backed up” / stale   | Bug if still present — health should ignore inactive processes | Confirm build includes process-active gating in `getFleetSummary`        |
 | Missing player session archive                   | Short session + RCON miss, or profile not flushed              | Watcher mtime safety net; disconnect wait; exact player-key stem         |

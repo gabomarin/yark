@@ -277,8 +277,9 @@ export class BackupService extends EventEmitter {
     }
     const notes = formatPlayerSessionNotes(event, key, playerName);
     const type = event === "connect" ? "player_connect" : "player_disconnect";
+    const origin = event === "connect" ? "player-connect backup" : "player-disconnect backup";
     // Same hot-path flush as createBackups — profiles may only exist in memory until SaveWorld.
-    await this.createPipeline.flushWorldIfActive(serverId);
+    await this.createPipeline.flushWorldIfActive(serverId, origin, `player: ${key}`);
     return this.createPipeline.createSingleBackup(serverId, type, "players", notes, {
       playerKey: key,
       waitForProfile: event === "disconnect",
@@ -326,9 +327,15 @@ export class BackupService extends EventEmitter {
     }
   }
 
+  /**
+   * Packages the world already written on disk (`AutoSavePeriodMinutes`) without
+   * sending RCON `SaveWorld` (#753).
+   */
   async createScheduledBackup(serverId: string): Promise<BackupRecord[]> {
     if (this.preStopBackupServers.has(serverId)) return [];
-    return this.createPipeline.createBackups(serverId, "scheduled", "Scheduled backup", [...SCHEDULED_BACKUP_KINDS]);
+    return this.createPipeline.createBackups(serverId, "scheduled", "Scheduled backup", [...SCHEDULED_BACKUP_KINDS], {
+      skipFlush: true,
+    });
   }
 
   async createPreUpdateBackupForJob(

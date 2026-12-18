@@ -323,6 +323,7 @@ describe("InstanceService host port start gate", () => {
 
     expect(processes.beginGracefulStop).toHaveBeenCalledWith(
       expect.objectContaining({ rconPort: 27030, gamePort: 7787 }),
+      { saveOrigin: "stop" },
     );
   });
 });

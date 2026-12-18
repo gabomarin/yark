@@ -633,6 +633,7 @@ export class MaintenanceRestartRuntime {
     if (policy.wipeSaveWorldFirst) {
       await this.instances.execRcon(serverId, "SaveWorld", {
         recordEvent: false,
+        saveOrigin: "maintenance wild-dino wipe",
       });
     }
     await this.instances.execRcon(serverId, "DestroyWildDinos", {

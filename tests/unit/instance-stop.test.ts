@@ -88,7 +88,7 @@ describe("InstanceService.stop", () => {
 
     await service.stop(profile.id);
 
-    expect(processes.beginGracefulStop).toHaveBeenCalledWith(profile);
+    expect(processes.beginGracefulStop).toHaveBeenCalledWith(profile, { saveOrigin: "stop" });
     expect(backups.createPreStopBackup).toHaveBeenCalledWith(profile.id, expect.objectContaining({ skipFlush: true }));
     expect(processes.finishGracefulStop).toHaveBeenCalledWith(
       profile,

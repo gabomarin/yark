@@ -9,6 +9,11 @@ import type { ServerProfile, ServerRuntimeInfo } from "@shared/types";
 import type { ServerRepository } from "../../infra/db/server-repository";
 import type { ProcessManager } from "../../infra/process/process-manager";
 import { RconSessionManager } from "../../infra/rcon/rcon-session-manager";
+import {
+  isSaveWorldRconCommand,
+  logDevSaveWorldOrigin,
+  type SaveWorldOrigin,
+} from "../../infra/rcon/save-world-origin";
 import type { ListedPlayer } from "../backups/list-players";
 import { parseListPlayersResponse } from "../backups/list-players";
 import {
@@ -25,6 +30,12 @@ import { gameUserSettingsIniPath } from "./sync-profile-ini";
 const RCON_HOST = "127.0.0.1";
 const RCON_AUTO_CONNECT_TIMEOUT_MS = 15_000;
 const RCON_AUTO_CONNECT_RETRY_DELAY_MS = 1_000;
+
+export interface ExecRconOptions {
+  recordEvent?: boolean;
+  /** When set and command is `SaveWorld`, writes a dev-mode origin line (#753). */
+  saveOrigin?: SaveWorldOrigin;
+}
 
 export class InstanceRcon {
   private sessions = new RconSessionManager();
@@ -62,10 +73,10 @@ export class InstanceRcon {
   }
 
   send(id: string, command: string): Promise<string> {
-    return this.exec(id, command, { recordEvent: true });
+    return this.exec(id, command, { recordEvent: true, saveOrigin: "manual RCON" });
   }
 
-  async exec(id: string, command: string, options?: { recordEvent?: boolean }): Promise<string> {
+  async exec(id: string, command: string, options?: ExecRconOptions): Promise<string> {
     if (this.e2eMock) {
       return this.execE2eMock(id, command, options);
     }
@@ -93,13 +104,16 @@ export class InstanceRcon {
       : await this.sessions.send(id, command);
     console.log(`[RCON] Response: "${response}"`);
 
+    if (options?.saveOrigin !== undefined && isSaveWorldRconCommand(command)) {
+      logDevSaveWorldOrigin(this.processes, id, options.saveOrigin);
+    }
     if (options?.recordEvent !== false) {
       this.repo.addEvent(id, "rcon_command", "info", `RCON on "${profile.name}": ${command}`);
     }
     return response;
   }
 
-  private async execE2eMock(id: string, command: string, options?: { recordEvent?: boolean }): Promise<string> {
+  private async execE2eMock(id: string, command: string, options?: ExecRconOptions): Promise<string> {
     const profile = this.mustGet(id);
     const trimmed = command.trim();
     if (options?.recordEvent !== false) {
@@ -107,6 +121,9 @@ export class InstanceRcon {
     }
     if (trimmed === "E2E_FAIL") {
       throw new Error("E2E mock failure");
+    }
+    if (options?.saveOrigin !== undefined && isSaveWorldRconCommand(trimmed)) {
+      logDevSaveWorldOrigin(this.processes, id, options.saveOrigin);
     }
     if (trimmed === "E2E_SLOW") {
       await new Promise((resolve) => setTimeout(resolve, 2500));
