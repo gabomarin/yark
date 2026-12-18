@@ -44,7 +44,7 @@ import { assertHostPortsAvailable } from "../../infra/process/host-port-probe";
 import { recordOperatorClosedExit, recordUnexpectedProcessExit } from "./instance-process-exit";
 import { applySessionPortsToProfile, validateSessionPorts } from "./instance-profile";
 import { InstanceCreate } from "./instance-create";
-import { InstanceRcon } from "./instance-rcon";
+import { InstanceRcon, type ExecRconOptions } from "./instance-rcon";
 import { InstanceClone, type CloneParams } from "./instance-clone";
 import { InstanceStop, type StopServerOptions } from "./instance-stop";
 import { ENRICHED_INSTALL_INSPECT, InstanceFleetInstall } from "./instance-fleet-install";
@@ -422,7 +422,7 @@ export class InstanceService extends EventEmitter {
     }
     return this.locks.withLock(id, "restart", async () => {
       await this.stops.withCriticalJob(id, async () => {
-        const outcome = await this.stops.enqueue(id, false);
+        const outcome = await this.stops.enqueue(id, false, "user", "restart");
         if (outcome === "killed") {
           throw new Error("Restart aborted: SaveWorld failed and the process was force-killed");
         }
@@ -695,7 +695,7 @@ export class InstanceService extends EventEmitter {
    * Sends an RCON command through the persistent session.
    * When `recordEvent` is false (polling / stop / backups), skips the audit event.
    */
-  async execRcon(id: string, command: string, options?: { recordEvent?: boolean }): Promise<string> {
+  async execRcon(id: string, command: string, options?: ExecRconOptions): Promise<string> {
     return this.rcon.exec(id, command, options);
   }
 

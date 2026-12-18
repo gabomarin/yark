@@ -338,6 +338,41 @@ describe("beginGracefulStop", () => {
     expect(host.nowMs).toBeGreaterThanOrEqual(start + 30_000);
     expect(host.nowMs).toBeLessThan(start + WORLD_SAVE_CONFIRM_TIMEOUT_MS);
   });
+
+  it("logs [dev] SaveWorld origin for stop and restart only when devMode is enabled (#753)", async () => {
+    const start = 1_000_000;
+    const before = { fileName: "LostColony_WP.ark", mtimeMs: start - 120_000 };
+
+    const stopManaged = managedProcess();
+    const devStopHost = stopHost(stopManaged, () => "", {
+      devMode: true,
+      readWorldSaveStamp: () =>
+        devStopHost.nowMs >= start + 500 ? { fileName: "LostColony_WP.ark", mtimeMs: devStopHost.nowMs } : before,
+    });
+    devStopHost.nowMs = start;
+    await beginGracefulStop(devStopHost, profile, { saveOrigin: "stop" });
+    expect(devStopHost.logs).toContain("[dev] SaveWorld sent (origin: stop)");
+
+    const restartManaged = managedProcess();
+    const devRestartHost = stopHost(restartManaged, () => "", {
+      devMode: true,
+      readWorldSaveStamp: () =>
+        devRestartHost.nowMs >= start + 500 ? { fileName: "LostColony_WP.ark", mtimeMs: devRestartHost.nowMs } : before,
+    });
+    devRestartHost.nowMs = start;
+    await beginGracefulStop(devRestartHost, profile, { saveOrigin: "restart" });
+    expect(devRestartHost.logs).toContain("[dev] SaveWorld sent (origin: restart)");
+
+    const packagedManaged = managedProcess();
+    const packagedHost = stopHost(packagedManaged, () => "", {
+      devMode: false,
+      readWorldSaveStamp: () =>
+        packagedHost.nowMs >= start + 500 ? { fileName: "LostColony_WP.ark", mtimeMs: packagedHost.nowMs } : before,
+    });
+    packagedHost.nowMs = start;
+    await beginGracefulStop(packagedHost, profile, { saveOrigin: "stop" });
+    expect(packagedHost.logs.some((line) => line.includes("[dev] SaveWorld sent"))).toBe(false);
+  });
 });
 
 describe("finishGracefulStop", () => {

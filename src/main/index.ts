@@ -433,6 +433,7 @@ if (isPrimaryInstance) {
     const maintenanceRepo = new MaintenanceRepository(db);
     const crashRecoveryRepo = new CrashRecoveryRepository(db);
     const processManager = new ProcessManager({
+      devMode: !app.isPackaged,
       onProcessCheckpoint: (record) => upsertLeftRunningProcess(settings, record),
       onProcessCheckpointCleared: (serverId) => removeLeftRunningProcess(settings, serverId),
       knownSecrets: () => collectKnownSecrets(repo.list()),

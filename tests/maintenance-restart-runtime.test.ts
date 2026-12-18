@@ -266,6 +266,10 @@ describe("MaintenanceRestartRuntime", () => {
       expect(instances.restart).toHaveBeenCalled();
       const cmds = instances.execRcon.mock.calls.map((c: unknown[]) => String(c[1] ?? ""));
       expect(cmds.some((c: string) => c === "SaveWorld")).toBe(true);
+      expect(instances.execRcon).toHaveBeenCalledWith("s1", "SaveWorld", {
+        recordEvent: false,
+        saveOrigin: "maintenance wild-dino wipe",
+      });
       expect(cmds.some((c: string) => c === "DestroyWildDinos")).toBe(true);
       const status = runtime.enrichStatus(policy);
       expect(status.lastRestartOk).toBe(true);

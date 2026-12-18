@@ -3,6 +3,7 @@ import type { BackupService } from "../backups/backup-service";
 import type { InstanceLockManager } from "../../orchestration/instance-lock-manager";
 import type { ServerRepository } from "../../infra/db/server-repository";
 import type { ProcessManager } from "../../infra/process/process-manager";
+import type { GracefulStopSaveOrigin } from "../../infra/rcon/save-world-origin";
 import {
   backupKindLabel,
   backingUpPercent,
@@ -112,10 +113,15 @@ export class InstanceStop {
     await flushPendingIniBestEffort(this.dependencies.flushPendingServerIni, this.dependencies.repo, id, profile.name);
   }
 
-  enqueue(id: string, wantBackup: boolean, reason: ServerStopProgressReason = "user"): Promise<StopJobOutcome> {
+  enqueue(
+    id: string,
+    wantBackup: boolean,
+    reason: ServerStopProgressReason = "user",
+    saveOrigin: GracefulStopSaveOrigin = "stop",
+  ): Promise<StopJobOutcome> {
     const existing = this.stopJobs.get(id);
     if (existing !== undefined) return existing;
-    const job = this.run(id, wantBackup, reason).finally(() => {
+    const job = this.run(id, wantBackup, reason, saveOrigin).finally(() => {
       if (this.stopJobs.get(id) === job) {
         this.stopJobs.delete(id);
       }
@@ -124,7 +130,12 @@ export class InstanceStop {
     return job;
   }
 
-  private async run(id: string, wantBackup: boolean, reason: ServerStopProgressReason): Promise<StopJobOutcome> {
+  private async run(
+    id: string,
+    wantBackup: boolean,
+    reason: ServerStopProgressReason,
+    saveOrigin: GracefulStopSaveOrigin,
+  ): Promise<StopJobOutcome> {
     const profile = this.mustGet(id);
     let didBackup = false;
     let exitedExternally = false;
@@ -168,7 +179,7 @@ export class InstanceStop {
       );
 
       const runtimeProfile = this.dependencies.processes.applyRuntimePorts(profile);
-      const preparation = await this.dependencies.processes.beginGracefulStop(runtimeProfile);
+      const preparation = await this.dependencies.processes.beginGracefulStop(runtimeProfile, { saveOrigin });
       if (preparation.phase === "absent") {
         await flushPendingIniBestEffort(
           this.dependencies.flushPendingServerIni,

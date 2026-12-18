@@ -129,7 +129,7 @@ export class BackupScheduleRuntime {
           what: "A scheduled world backup did not complete.",
           cause: err instanceof Error ? err.message : String(err),
           suggestion:
-            "Confirm the server is reachable for save flush, destination disk has space, and retry from the Backups tab.",
+            "Confirm the map save folder exists, the destination disk has space, and retry from the Backups tab.",
           context: {
             trigger: "scheduled",
             kind: "world",

@@ -14,11 +14,19 @@ import type { BackupRepository } from "../../infra/db/backup-repository";
 import type { ServerRepository } from "../../infra/db/server-repository";
 import type { ProcessManager } from "../../infra/process/process-manager";
 import { rconExec } from "../../infra/rcon/rcon-client";
+import { logDevSaveWorldOrigin, type SaveWorldOrigin } from "../../infra/rcon/save-world-origin";
 import { backupKindSubdir, zipDirectory } from "./backup-archive";
 import { slugBackupFilePart } from "./backup-portability";
 import { packageKind, packageSinglePlayer } from "./backup-package";
 
 const RCON_HOST = "127.0.0.1";
+
+function backupFlushOrigin(type: BackupType): SaveWorldOrigin {
+  if (type === "scheduled") return "scheduled world backup";
+  if (type === "player_connect") return "player-connect backup";
+  if (type === "player_disconnect") return "player-disconnect backup";
+  return "manual backup";
+}
 
 /** Keep map tokens readable in filenames (`TheIsland_WP` → `TheIsland_WP`). */
 function mapTokenFileSlug(mapToken: string): string {
@@ -74,11 +82,16 @@ export interface BackupCreateHost {
 export class BackupCreatePipeline {
   constructor(private readonly host: BackupCreateHost) {}
 
-  async flushWorldIfActive(serverId: string): Promise<void> {
+  async flushWorldIfActive(
+    serverId: string,
+    origin: SaveWorldOrigin = "manual backup",
+    detail?: string,
+  ): Promise<void> {
     if (!this.host.processes.isActive(serverId)) return;
     const server = this.host.processes.applyRuntimePorts(this.host.mustServer(serverId));
     try {
       await rconExec(RCON_HOST, server.rconPort, server.adminPassword, "SaveWorld");
+      logDevSaveWorldOrigin(this.host.processes, serverId, origin, detail);
     } catch {
       // Hot backup can continue even if SaveWorld fails.
     }
@@ -91,6 +104,7 @@ export class BackupCreatePipeline {
     kinds: BackupKind[],
     options?: {
       skipFlush?: boolean;
+      flushOrigin?: SaveWorldOrigin;
       onKindProgress?: (kind: BackupKind, index: number, total: number) => void;
       onProgressMessage?: (message: string) => void;
       respectCancel?: boolean;
@@ -98,7 +112,7 @@ export class BackupCreatePipeline {
   ): Promise<BackupRecord[]> {
     return this.withServerBackupJob(serverId, async () => {
       if (options?.skipFlush !== true) {
-        await this.flushWorldIfActive(serverId);
+        await this.flushWorldIfActive(serverId, options?.flushOrigin ?? backupFlushOrigin(type));
       }
 
       const created: BackupRecord[] = [];
