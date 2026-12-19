@@ -343,7 +343,7 @@ after a real ASA start/stop cycle; see [e2e-validation.md](e2e-validation.md).
 - Polls RCON `ListPlayers` every **10s** while status is `running`.
 - Immediate tick on process status `running` / `stopping` / `stopped` / `error`.
 - First successful snapshot **seeds** the online set (no backups for already-present players).
-- Join → `player_connect`; leave → `player_disconnect`.
+- Join → `player_connect`; leave → `player_disconnect`. These per-player archives never send RCON `SaveWorld` (no world save hitch per join/leave on busy servers, #754); if ASA has not written the profile yet the archive may be older than memory or skipped as empty. Use **Backup now** or **Stop** for a full flush.
 - Leaving `running` flushes remaining online players as disconnects.
 - SavedArks profile mtime scan creates disconnect-type backups for offline players when files appear/change (covers short sessions RCON missed).
 - Dedup window **90s**; empty/null result clears dedup so a retry can happen.
@@ -385,19 +385,19 @@ After a successful `ini:save`, `createIniSaveBackup` debounces **2s** per server
 
 ## Troubleshooting
 
-| Symptom                                          | Likely cause                                                   | What to check                                                            |
-| ------------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Manual hot backup looks stale                    | `SaveWorld` failed or RCON unreachable                         | Profile `rconPort` / `adminPassword`; process must be active for flush   |
-| Scheduled backup lags live memory                | By design — schedule copies the last on-disk autosave          | Check `AutoSavePeriodMinutes`, or use **Backup now** / **Stop** to flush |
-| No scheduled backups                             | Policy off, interval not elapsed, or server not running        | `enabled`, `intervalMinutes`, runtime status                             |
-| Stopped server shows “never backed up” / stale   | Bug if still present — health should ignore inactive processes | Confirm build includes process-active gating in `getFleetSummary`        |
-| Missing player session archive                   | Short session + RCON miss, or profile not flushed              | Watcher mtime safety net; disconnect wait; exact player-key stem         |
-| Restore rejected                                 | Server still active or backup not `completed`                  | Stop the server; only completed backups restore                          |
-| Empty ZIP restore hangs                          | Listeners must be registered before `readEntry`                | `extractZip` in `backup-archive.ts`                                      |
-| Copied archive missing / wrong id                | Manifest id already in DB                                      | Reconcile mints a new id when the manifest id is taken                   |
-| Retention not shrinking                          | Failed / running rows                                          | Only **completed** backups count toward retain N                         |
-| Empty player session backup missing from history | By design                                                      | Empty per-player archives are deleted so they do not consume retention   |
-| Sidebar draft fields reset while editing         | Non-quiet reload from App poll                                 | Reload keyed by server ids; dirty drafts kept unless Refresh forces sync |
+| Symptom                                          | Likely cause                                                     | What to check                                                            |
+| ------------------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Manual hot backup looks stale                    | `SaveWorld` failed or RCON unreachable                           | Profile `rconPort` / `adminPassword`; process must be active for flush   |
+| Scheduled backup lags live memory                | By design — schedule copies the last on-disk autosave            | Check `AutoSavePeriodMinutes`, or use **Backup now** / **Stop** to flush |
+| No scheduled backups                             | Policy off, interval not elapsed, or server not running          | `enabled`, `intervalMinutes`, runtime status                             |
+| Stopped server shows “never backed up” / stale   | Bug if still present — health should ignore inactive processes   | Confirm build includes process-active gating in `getFleetSummary`        |
+| Missing player session archive                   | Short session + RCON miss, or profile not on disk yet (no flush) | Watcher mtime safety net; disconnect wait; exact player-key stem         |
+| Restore rejected                                 | Server still active or backup not `completed`                    | Stop the server; only completed backups restore                          |
+| Empty ZIP restore hangs                          | Listeners must be registered before `readEntry`                  | `extractZip` in `backup-archive.ts`                                      |
+| Copied archive missing / wrong id                | Manifest id already in DB                                        | Reconcile mints a new id when the manifest id is taken                   |
+| Retention not shrinking                          | Failed / running rows                                            | Only **completed** backups count toward retain N                         |
+| Empty player session backup missing from history | By design                                                        | Empty per-player archives are deleted so they do not consume retention   |
+| Sidebar draft fields reset while editing         | Non-quiet reload from App poll                                   | Reload keyed by server ids; dirty drafts kept unless Refresh forces sync |
 
 ## Common pitfalls
 
