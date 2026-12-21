@@ -7,6 +7,36 @@ import type { UpdateCriticalJobContext, UpdateCriticalJobType } from "./update-c
 const PRE_UPDATE_BACKUP_PROGRESS_BASE_PERCENT = 5;
 const PRE_UPDATE_BACKUP_PROGRESS_SPAN_PERCENT = 20;
 
+/**
+ * How long a files job waits for a restarted server to report `running` (#760).
+ * ASA often needs several minutes (mods, cold disk); the process manager's own
+ * readiness probe allows up to 10 minutes.
+ */
+export const SERVER_RESTART_READY_WAIT_MS = 5 * 60_000;
+
+/** `slow-start`: wait elapsed but the server is still `starting` — not a failed restart. */
+export type RestartReadiness = "running" | "slow-start" | "failed";
+
+export function classifyRestartReadiness(healthy: boolean, runtimeStatus: string): RestartReadiness {
+  if (healthy) return "running";
+  return runtimeStatus === "starting" ? "slow-start" : "failed";
+}
+
+/**
+ * Wait for a server restarted by a files job. Only a stopped/errored server counts as failed;
+ * a server that is merely still starting after the wait must not trigger rollback (#760).
+ */
+export async function awaitRestartReadiness(input: {
+  serverId: string;
+  waitForHealthy: (serverId: string, timeoutMs: number, options?: { ignoreCancellation?: boolean }) => Promise<boolean>;
+  getRuntimeStatus: (serverId: string) => string;
+  options?: { ignoreCancellation?: boolean };
+}): Promise<RestartReadiness> {
+  const healthy = await input.waitForHealthy(input.serverId, SERVER_RESTART_READY_WAIT_MS, input.options);
+  if (healthy) return "running";
+  return classifyRestartReadiness(false, input.getRuntimeStatus(input.serverId));
+}
+
 export function shouldBlockUpdateWhileServerRunning(input: {
   isCurrentlyRunning: boolean;
   hasDurableJob: boolean;

@@ -22,7 +22,7 @@ import type { InstanceLockManager } from "../../orchestration/instance-lock-mana
 import type { AppSettingsRepository } from "../../infra/db/app-settings-repository";
 import { toCriticalJobSummary } from "../../orchestration/critical-job-recovery";
 import { updateLogFileNameForJob, type UpdateCriticalJob, type UpdateCriticalJobContext } from "./update-critical-jobs";
-import { isPreUpdateBackupEvidenceComplete } from "./update-server-jobs";
+import { awaitRestartReadiness, isPreUpdateBackupEvidenceComplete } from "./update-server-jobs";
 import {
   deriveSteamCmdStatusOperation,
   deriveSteamCmdStatusServerId,
@@ -613,6 +613,16 @@ export class UpdateService extends EventEmitter {
     return false;
   }
 
+  /** A restarted server that is still `starting` after the wait is not a failed restart (#760). */
+  private async waitForRestartReadiness(serverId: string, options?: { ignoreCancellation?: boolean }) {
+    return awaitRestartReadiness({
+      serverId,
+      waitForHealthy: (id, timeoutMs, opts) => this.waitForHealthy(id, timeoutMs, opts),
+      getRuntimeStatus: (id) => this.processes.getStatus(id).status,
+      options,
+    });
+  }
+
   private clearSteamCmdConsole(): void {
     this.progressRuntime.clearConsole();
   }
@@ -688,8 +698,8 @@ export class UpdateService extends EventEmitter {
     if (job.context.wasRunning === true && !this.processes.isActive(job.serverId)) {
       this.checkpointJob(job, "restarting-server");
       await this.instances.startForMaintenance(job.serverId);
-      const healthy = await this.waitForHealthy(job.serverId, 90_000);
-      if (!healthy) {
+      const readiness = await this.waitForRestartReadiness(job.serverId);
+      if (readiness === "failed") {
         throw new Error("Server did not reach running state while completing recovered work");
       }
     }
@@ -736,8 +746,8 @@ export class UpdateService extends EventEmitter {
     if (job.context.wasRunning === true && !this.processes.isActive(job.serverId)) {
       this.checkpointJob(job, "rollback-restarting-server");
       await this.instances.startForMaintenance(job.serverId);
-      const healthy = await this.waitForHealthy(job.serverId, 90_000, { ignoreCancellation: true });
-      if (!healthy) {
+      const readiness = await this.waitForRestartReadiness(job.serverId, { ignoreCancellation: true });
+      if (readiness === "failed") {
         throw new Error("Rollback completed but the server did not return to running");
       }
     }

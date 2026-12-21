@@ -14,6 +14,10 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 - Scheduled world backups copy the world already saved on disk without sending RCON `SaveWorld`, avoiding an extra full world save hitch on every schedule cycle (#753).
 - Player join/leave profile backups archive the profile already on disk without sending RCON `SaveWorld`, so busy servers no longer pay a world save for every session edge (#754).
 
+### Fixed
+
+- Updates and verifies on a running server no longer roll back or end up blocked in Downloads just because ASA is slow to finish starting; the restart wait is now 5 minutes and a server that is still starting is not treated as a failed update (#760).
+
 ## [0.29.2] - 2026-12-15
 
 ### Changed
