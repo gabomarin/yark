@@ -12,12 +12,12 @@ const PRE_UPDATE_BACKUP_PROGRESS_SPAN_PERCENT = 20;
  * ASA often needs several minutes (mods, cold disk); the process manager's own
  * readiness probe allows up to 10 minutes.
  */
-export const SERVER_RESTART_READY_WAIT_MS = 5 * 60_000;
+const SERVER_RESTART_READY_WAIT_MS = 5 * 60_000;
 
 /** `slow-start`: wait elapsed but the server is still `starting` — not a failed restart. */
 export type RestartReadiness = "running" | "slow-start" | "failed";
 
-export function classifyRestartReadiness(healthy: boolean, runtimeStatus: string): RestartReadiness {
+function classifyRestartReadiness(healthy: boolean, runtimeStatus: string): RestartReadiness {
   if (healthy) return "running";
   return runtimeStatus === "starting" ? "slow-start" : "failed";
 }
