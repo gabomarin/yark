@@ -112,56 +112,7 @@ describe("compareArkVersionLabels", () => {
 });
 
 describe("shouldHintVersionRefreshesOnStart", () => {
-  it("hints when Steam is current and displayed ARK is behind official", () => {
-    expect(
-      shouldHintVersionRefreshesOnStart({
-        updateState: "current",
-        localVersion: "92.25",
-        officialVersion: "92.28",
-      }),
-    ).toBe(true);
-    expect(VERSION_REFRESHES_ON_START_HINT).toMatch(/Version refreshes after you start the server/i);
-  });
-
-  it("does not hint when dedicated ARK Version is ahead of officials", () => {
-    expect(
-      shouldHintVersionRefreshesOnStart({
-        updateState: "current",
-        localVersion: "92.54",
-        officialVersion: "92.47",
-      }),
-    ).toBe(false);
-  });
-
-  it("treats v-prefix as the same label", () => {
-    expect(normalizeArkVersionLabel("v92.28")).toBe("92.28");
-    expect(
-      shouldHintVersionRefreshesOnStart({
-        updateState: "current",
-        localVersion: "v92.28",
-        officialVersion: "92.28",
-      }),
-    ).toBe(false);
-  });
-
-  it("does not hint when an update is available or versions match", () => {
-    expect(
-      shouldHintVersionRefreshesOnStart({
-        updateState: "available",
-        localVersion: "92.25",
-        officialVersion: "92.28",
-      }),
-    ).toBe(false);
-    expect(
-      shouldHintVersionRefreshesOnStart({
-        updateState: "current",
-        localVersion: "92.28",
-        officialVersion: "92.28",
-      }),
-    ).toBe(false);
-  });
-
-  it("hints when Steam is current and versionRefreshPending after Verify (#490)", () => {
+  it("hints when Steam is current and the update is on disk but not booted (#490)", () => {
     expect(
       shouldHintVersionRefreshesOnStart({
         updateState: "current",
@@ -170,16 +121,68 @@ describe("shouldHintVersionRefreshesOnStart", () => {
         versionRefreshPending: true,
       }),
     ).toBe(true);
+    expect(VERSION_REFRESHES_ON_START_HINT).toMatch(/Version refreshes after you start the server/i);
   });
 
-  it("never hints when updateState is available even if pending (#490)", () => {
+  it("does not hint while officials are deploying, even with a booted install behind official (#749)", () => {
     expect(
       shouldHintVersionRefreshesOnStart({
-        updateState: "available",
-        localVersion: "92.25",
-        officialVersion: "92.28",
+        updateState: "current",
+        localVersion: "101.27",
+        officialVersion: "102.5",
+        officialDeploying: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("does not hint while officials are deploying even when files are newer than the last boot (#749)", () => {
+    expect(
+      shouldHintVersionRefreshesOnStart({
+        updateState: "current",
+        localVersion: "98.28",
+        officialVersion: "102.5",
+        versionRefreshPending: true,
+        officialDeploying: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("does not hint when only the displayed ARK version is behind official (#749)", () => {
+    expect(
+      shouldHintVersionRefreshesOnStart({
+        updateState: "current",
+        localVersion: "101.27",
+        officialVersion: "102.5",
+      }),
+    ).toBe(false);
+  });
+
+  it("never hints when a Steam update is available, deploying or not", () => {
+    for (const officialDeploying of [false, true]) {
+      expect(
+        shouldHintVersionRefreshesOnStart({
+          updateState: "available",
+          localVersion: "92.25",
+          officialVersion: "92.28",
+          versionRefreshPending: true,
+          officialDeploying,
+        }),
+      ).toBe(false);
+    }
+  });
+
+  it("does not hint when dedicated ARK Version is ahead of officials (#442)", () => {
+    expect(
+      shouldHintVersionRefreshesOnStart({
+        updateState: "current",
+        localVersion: "92.54",
+        officialVersion: "92.47",
         versionRefreshPending: true,
       }),
     ).toBe(false);
+  });
+
+  it("treats v-prefix as the same label", () => {
+    expect(normalizeArkVersionLabel("v92.28")).toBe("92.28");
   });
 });

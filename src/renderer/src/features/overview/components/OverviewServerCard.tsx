@@ -1,6 +1,12 @@
 import type { ReactElement } from "react";
 import type { ProcessMetricsUpdatedPush } from "@shared/ipc";
-import type { ServerInstallationInfo, ServerProfile, ServerRuntimeInfo, ServerStopProgress } from "@shared/types";
+import type {
+  OfficialNetworkStatus,
+  ServerInstallationInfo,
+  ServerProfile,
+  ServerRuntimeInfo,
+  ServerStopProgress,
+} from "@shared/types";
 import type { PlayerListState } from "@features/server-workspace/components/RconPanel/PlayerListSection";
 import { ServerCard } from "@features/servers/components/ServerCard/ServerCard";
 import type { ServerCardHandlers } from "@features/servers/components/ServerCard/serverCardHandlers";
@@ -12,6 +18,7 @@ interface Props {
   installationInfo: Map<string, ServerInstallationInfo>;
   officialSteamBuild: string | null;
   officialVersion?: string | null;
+  officialNetworkStatus?: OfficialNetworkStatus;
   steamCmdServerId: string | null;
   steamCmdRunning?: boolean;
   steamCmdBusy: boolean;
@@ -46,6 +53,7 @@ export function OverviewServerCard(props: Props): ReactElement {
       installation={props.installationInfo.get(props.server.id) ?? null}
       officialSteamBuild={props.officialSteamBuild}
       officialVersion={props.officialVersion}
+      officialNetworkStatus={props.officialNetworkStatus}
       steamCmdBusy={!stopBusy && props.steamCmdBusy && liveSteamCmd}
       steamCmdPaused={pausedJob !== undefined}
       steamCmdQueued={queuedJob !== undefined}

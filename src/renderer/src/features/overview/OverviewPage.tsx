@@ -6,6 +6,7 @@ import { PageScaffold } from "@layout/PageScaffold/PageScaffold";
 import type { ProcessMetricsUpdatedPush } from "@shared/ipc";
 import type {
   AppEvent,
+  OfficialNetworkStatus,
   ServerInstallationInfo,
   ServerProfile,
   ServerRuntimeInfo,
@@ -46,6 +47,7 @@ interface Props {
   processMetricsByServer: Map<string, ProcessMetricsUpdatedPush>;
   officialSteamBuild: string | null;
   officialVersion?: string | null;
+  officialNetworkStatus?: OfficialNetworkStatus;
   events: AppEvent[];
   onViewAllActivity: () => void;
   steamCmdStatus: SteamCmdStatus | null;
@@ -172,6 +174,7 @@ export function OverviewPage(props: Props): ReactElement {
             processMetricsByServer={props.processMetricsByServer}
             officialSteamBuild={props.officialSteamBuild}
             officialVersion={props.officialVersion ?? null}
+            officialNetworkStatus={props.officialNetworkStatus}
             steamCmdServerId={steamCmdStatus?.serverId ?? null}
             steamCmdRunning={steamCmdStatus?.running === true}
             steamCmdBusy={steamCmdBusy}

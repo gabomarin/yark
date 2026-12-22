@@ -136,6 +136,7 @@ export function AppRouterPages(props: AppRouterPagesProps): ReactElement {
             processMetricsByServer={processMetricsByServer}
             officialSteamBuild={officialSteamBuild}
             officialVersion={shell.officialVersion}
+            officialNetworkStatus={shell.officialNetworkStatus}
             events={events}
             onViewAllActivity={() => shell.navigate("logs")}
             steamCmdStatus={steamCmdStatus}

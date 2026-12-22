@@ -1,4 +1,4 @@
-import type { ServerInstallationInfo, ServerStatus } from "@shared/types";
+import type { OfficialNetworkStatus, ServerInstallationInfo, ServerStatus } from "@shared/types";
 import { installationHealthLabel, isInstallOfferHealth, isInstallationReady } from "@shared/server/installation-health";
 import { getServerUpdateState, type ServerUpdateState } from "@shared/server/server-update-status";
 import {
@@ -129,6 +129,7 @@ export function deriveServerCardView(input: {
   installation: ServerInstallationInfo | null;
   officialSteamBuild: string | null;
   officialVersion?: string | null;
+  officialNetworkStatus?: OfficialNetworkStatus;
   steamCmdBusy: boolean;
   steamCmdPaused?: boolean;
   steamCmdQueued?: boolean;
@@ -151,6 +152,7 @@ export function deriveServerCardView(input: {
     localVersion,
     officialVersion: input.officialVersion,
     versionRefreshPending: input.installation?.versionRefreshPending === true,
+    officialDeploying: input.officialNetworkStatus === "deploying",
   })
     ? VERSION_REFRESHES_ON_START_HINT
     : null;
