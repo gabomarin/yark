@@ -2,7 +2,7 @@ import { memo, type KeyboardEvent, type MouseEvent, type ReactElement } from "re
 import { Card, Stack } from "@mantine/core";
 import { useUiDensity } from "@app/AppProviders";
 import type { ProcessMetricsUpdatedPush } from "@shared/ipc";
-import type { ServerInstallationInfo, ServerProfile, ServerRuntimeInfo } from "@shared/types";
+import type { OfficialNetworkStatus, ServerInstallationInfo, ServerProfile, ServerRuntimeInfo } from "@shared/types";
 import type { PlayerListState } from "@features/server-workspace/components/RconPanel/PlayerListSection";
 import { useRowContextMenu } from "@ui/RowActionMenu/useRowContextMenu";
 import { ServerCardActions } from "./ServerCardActions";
@@ -24,6 +24,8 @@ type ServerCardSharedProps = {
   officialSteamBuild: string | null;
   /** Wildcard informational ARK Version (UI only; not used for update decisions). */
   officialVersion?: string | null;
+  /** While `deploying`, the card never shows the refresh-on-start hint (#749). */
+  officialNetworkStatus?: OfficialNetworkStatus;
   steamCmdBusy?: boolean;
   steamCmdPaused?: boolean;
   steamCmdQueued?: boolean;
@@ -101,6 +103,7 @@ function ServerCardComponent(props: ServerCardProps): ReactElement {
     installation,
     officialSteamBuild: props.officialSteamBuild,
     officialVersion: props.officialVersion,
+    officialNetworkStatus: props.officialNetworkStatus,
     steamCmdBusy,
     steamCmdPaused,
     steamCmdQueued,

@@ -2,7 +2,13 @@ import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Checkbox, Group, Stack, Text } from "@mantine/core";
 import type { ProcessMetricsUpdatedPush } from "@shared/ipc";
 import type { PlayerListState } from "@features/server-workspace/components/RconPanel/PlayerListSection";
-import type { ServerInstallationInfo, ServerProfile, ServerRuntimeInfo, ServerStopProgress } from "@shared/types";
+import type {
+  OfficialNetworkStatus,
+  ServerInstallationInfo,
+  ServerProfile,
+  ServerRuntimeInfo,
+  ServerStopProgress,
+} from "@shared/types";
 import type { ServerCardHandlers } from "@features/servers/components/ServerCard/serverCardHandlers";
 import { ServerListControls } from "@features/servers/components/ServerListControls/ServerListControls";
 import { useServerListPreferences } from "@features/servers/hooks/useServerListPreferences";
@@ -38,6 +44,7 @@ interface Props {
   processMetricsByServer: Map<string, ProcessMetricsUpdatedPush>;
   officialSteamBuild: string | null;
   officialVersion?: string | null;
+  officialNetworkStatus?: OfficialNetworkStatus;
   steamCmdServerId: string | null;
   steamCmdRunning: boolean;
   steamCmdBusy?: boolean;
@@ -158,6 +165,7 @@ export function ServerGrid(props: Props): ReactElement {
       processMetrics={props.processMetricsByServer.get(server.id) ?? null}
       officialSteamBuild={props.officialSteamBuild}
       officialVersion={props.officialVersion ?? null}
+      officialNetworkStatus={props.officialNetworkStatus}
       steamCmdServerId={props.steamCmdServerId}
       steamCmdRunning={props.steamCmdRunning ?? false}
       steamCmdBusy={props.steamCmdBusy ?? props.steamCmdRunning}

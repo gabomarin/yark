@@ -54,36 +54,32 @@ export function resolveDisplayedServerVersion(
 export const VERSION_REFRESHES_ON_START_HINT = "Server is up to date. Version refreshes after you start the server.";
 
 /**
- * When Steam build matches but the displayed ARK Version is still behind
- * Wildcard's informational official version, the label is likely from a prior
- * boot/log. Dedicated installs often ship ahead of officials during staggered
- * ASA rollouts — do not hint in that case (restart will not match official).
+ * Hint only when Steam is current and `versionRefreshPending` (install-dir appmanifest newer than
+ * the log / `version.txt`): the update is on disk and this server has not started since (#490).
  *
- * `versionRefreshPending` (install-dir appmanifest newer than version/log
- * sources after Update/Verify) also keeps the hint so we never look "settled"
- * on a stale ARK label while Steam is already current (#490).
+ * A displayed ARK version below Wildcard's official version is not a signal on its own: the official
+ * string can move without a dedicated build (official-only patch, staggered rollout), so a restart
+ * would not change the label (#749). While the official network is deploying the hint is always
+ * off — the sidebar already reports the rollout, and Steam `buildid` decides updates.
  */
 export function shouldHintVersionRefreshesOnStart(input: {
   updateState: ServerUpdateState;
   localVersion: string | null | undefined;
   officialVersion: string | null | undefined;
   versionRefreshPending?: boolean;
+  officialDeploying?: boolean;
 }): boolean {
   if (input.updateState !== "current") return false;
+  if (input.officialDeploying === true) return false;
+  if (input.versionRefreshPending !== true) return false;
   const local = input.localVersion?.trim() || null;
-  const official = input.officialVersion?.trim() || null;
+  if (local === null) return false;
 
   // Dedicated ahead of Wildcard: restart will not converge on official (#442).
-  if (local !== null && official !== null) {
+  const official = input.officialVersion?.trim() || null;
+  if (official !== null) {
     const order = compareArkVersionLabels(local, official);
     if (order !== null && order > 0) return false;
   }
-
-  if (input.versionRefreshPending === true && local !== null) {
-    return true;
-  }
-
-  if (local === null || official === null) return false;
-  const order = compareArkVersionLabels(local, official);
-  return order !== null && order < 0;
+  return true;
 }
