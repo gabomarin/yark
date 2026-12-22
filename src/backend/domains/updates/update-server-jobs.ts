@@ -9,8 +9,9 @@ const PRE_UPDATE_BACKUP_PROGRESS_SPAN_PERCENT = 20;
 
 /**
  * How long a files job waits for a restarted server to report `running` (#760).
- * ASA often needs several minutes (mods, cold disk); the process manager's own
- * readiness probe allows up to 10 minutes.
+ * ASA often needs several minutes (mods, cold disk). The job waits up to five minutes, then
+ * reports a still-starting server as a slow start instead of a failed restart. The process
+ * manager's own readiness probe keeps running (up to 10 minutes) after the job completes.
  */
 const SERVER_RESTART_READY_WAIT_MS = 5 * 60_000;
 
