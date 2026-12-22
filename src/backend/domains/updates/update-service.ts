@@ -22,7 +22,7 @@ import type { InstanceLockManager } from "../../orchestration/instance-lock-mana
 import type { AppSettingsRepository } from "../../infra/db/app-settings-repository";
 import { toCriticalJobSummary } from "../../orchestration/critical-job-recovery";
 import { updateLogFileNameForJob, type UpdateCriticalJob, type UpdateCriticalJobContext } from "./update-critical-jobs";
-import { awaitRestartReadiness, isPreUpdateBackupEvidenceComplete } from "./update-server-jobs";
+import { awaitRestartReadiness, isPreUpdateBackupEvidenceComplete, type RestartReadiness } from "./update-server-jobs";
 import {
   deriveSteamCmdStatusOperation,
   deriveSteamCmdStatusServerId,
@@ -695,10 +695,11 @@ export class UpdateService extends EventEmitter {
     const server = this.servers.get(job.serverId);
     if (server === null) throw new Error("Server does not exist");
 
+    let readiness: RestartReadiness = "running";
     if (job.context.wasRunning === true && !this.processes.isActive(job.serverId)) {
       this.checkpointJob(job, "restarting-server");
       await this.instances.startForMaintenance(job.serverId);
-      const readiness = await this.waitForRestartReadiness(job.serverId);
+      readiness = await this.waitForRestartReadiness(job.serverId);
       if (readiness === "failed") {
         throw new Error("Server did not reach running state while completing recovered work");
       }
@@ -707,8 +708,10 @@ export class UpdateService extends EventEmitter {
     this.addJobEvent(
       job,
       "update_completed",
-      "info",
-      `Recovered ${job.type} reconciled after the persisted files-applied checkpoint`,
+      readiness === "slow-start" ? "warning" : "info",
+      readiness === "slow-start"
+        ? `Recovered ${job.type} reconciled after the persisted files-applied checkpoint; the server was restarted and is still starting`
+        : `Recovered ${job.type} reconciled after the persisted files-applied checkpoint`,
     );
   }
 

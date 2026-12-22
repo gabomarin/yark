@@ -610,11 +610,12 @@ export class UpdatePerformer {
         }
         this.checkpointJob(job, "files-applied");
 
+        let restartReadiness: RestartReadiness = "running";
         if (wasRunning) {
           this.checkpointJob(job, "restarting-server");
           await this.instances.startForMaintenance(serverId);
-          const readiness = await this.waitForRestart(serverId);
-          if (readiness === "failed") {
+          restartReadiness = await this.waitForRestart(serverId);
+          if (restartReadiness === "failed") {
             throw new Error("Verification OK but the server did not return to running");
           }
         }
@@ -623,9 +624,11 @@ export class UpdatePerformer {
         this.addJobEvent(
           job,
           "update_completed",
-          "info",
+          restartReadiness === "slow-start" ? "warning" : "info",
           wasRunning
-            ? `Integrity verified for "${server.name}" and the server was restarted`
+            ? restartReadiness === "slow-start"
+              ? `Integrity verified for "${server.name}"; the server was restarted and is still starting`
+              : `Integrity verified for "${server.name}" and the server was restarted`
             : `Integrity verified for "${server.name}"`,
         );
         this.dropUnwrittenUpdateLog(job);
