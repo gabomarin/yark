@@ -16,6 +16,7 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ### Fixed
 
+- Create server and Save changes show why they failed again: a too-short admin password error no longer reaches the form as an empty red alert (#757).
 - Updates and verifies on a running server no longer roll back or end up blocked in Downloads just because ASA is slow to finish starting; the restart wait is now 5 minutes and a server that is still starting is not treated as a failed update (#760).
 
 ## [0.29.2] - 2026-12-15

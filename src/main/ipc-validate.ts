@@ -10,6 +10,8 @@ import type { IpcResult } from "../shared/ipc";
 import { formatZodError } from "../shared/ipc/primitives";
 import { sanitizeDiagnosticText } from "../shared/credential-redaction";
 
+const IPC_ERROR_WITHHELD_MESSAGE = "The operation failed. Details were withheld because they looked like a password.";
+
 const validatedChannels = new Set<string>();
 
 let ipcKnownSecrets: () => readonly string[] = () => [];
@@ -51,7 +53,9 @@ function wrapIpcResult<T>(fn: () => T | Promise<T>): Promise<IpcResult<T>> {
     .then(fn)
     .then((data): IpcResult<T> => ({ ok: true, data }))
     .catch((err: unknown): IpcResult<T> => {
-      const error = sanitizeDiagnosticText(err instanceof Error ? err.message : String(err), ipcKnownSecrets());
+      const sanitized = sanitizeDiagnosticText(err instanceof Error ? err.message : String(err), ipcKnownSecrets());
+      // The sanitizer drops whole `password: …` lines, which can leave nothing to show.
+      const error = sanitized.trim().length > 0 ? sanitized : IPC_ERROR_WITHHELD_MESSAGE;
       const code = ipcErrorCode(err);
       const conflicts = ipcConflicts(err);
       return {
