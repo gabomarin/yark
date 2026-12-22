@@ -17,6 +17,8 @@ import {
   writeCancelledUpdateLogExclusive,
   isPreUpdateBackupEvidenceComplete,
   resolveUpdateWasRunning,
+  awaitRestartReadiness,
+  type RestartReadiness,
   shouldBlockUpdateWhileServerRunning,
   shouldRestartServerAfterPreSteamCmdAbort,
   shouldResumeFromPreUpdateBackup,
@@ -110,6 +112,22 @@ export class UpdatePerformer {
   private get waitForHealthy(): UpdatePerformerDependencies["waitForHealthy"] {
     return this.deps.waitForHealthy;
   }
+  /** Wait for a restarted server; a slow ASA boot is not a failed restart (#760). */
+  private async waitForRestart(serverId: string, options?: { ignoreCancellation?: boolean }) {
+    const readiness = await awaitRestartReadiness({
+      serverId,
+      waitForHealthy: this.waitForHealthy,
+      getRuntimeStatus: (id) => this.processes.getStatus(id).status,
+      options,
+    });
+    if (readiness === "slow-start") {
+      this.appendSteamCmdConsole(
+        "Server is still starting after the wait; not treating a slow startup as a failure. Check the server status.",
+      );
+    }
+    return readiness;
+  }
+
   private isPauseRequested(): boolean {
     return this.deps.isPauseRequested();
   }
@@ -361,11 +379,12 @@ export class UpdatePerformer {
         }
         this.checkpointJob(job, "files-applied");
 
+        let restartReadiness: RestartReadiness = "running";
         if (wasRunning) {
           this.checkpointJob(job, "restarting-server");
           await this.instances.startForMaintenance(serverId);
-          const healthy = await this.waitForHealthy(serverId, 90_000);
-          if (!healthy) {
+          restartReadiness = await this.waitForRestart(serverId);
+          if (restartReadiness === "failed") {
             throw new Error("Server did not reach running state after update");
           }
         }
@@ -373,9 +392,11 @@ export class UpdatePerformer {
         this.addJobEvent(
           job,
           "update_completed",
-          "info",
+          restartReadiness === "slow-start" ? "warning" : "info",
           wasRunning
-            ? `Update completed on "${server.name}" and the server was restarted`
+            ? restartReadiness === "slow-start"
+              ? `Update completed on "${server.name}"; the server was restarted and is still starting`
+              : `Update completed on "${server.name}" and the server was restarted`
             : `Update completed on "${server.name}" (left stopped)`,
         );
       } catch (err) {
@@ -416,10 +437,8 @@ export class UpdatePerformer {
           ) {
             this.appendSteamCmdConsole(`Restarting "${server.name}" after pause (server was running before update)…`);
             await this.instances.startForMaintenance(serverId);
-            const healthy = await this.waitForHealthy(serverId, 90_000, {
-              ignoreCancellation: true,
-            });
-            if (!healthy) {
+            const readiness = await this.waitForRestart(serverId, { ignoreCancellation: true });
+            if (readiness === "failed") {
               throw new Error("Update was paused before SteamCMD, but the server did not return to running");
             }
           }
@@ -440,10 +459,8 @@ export class UpdatePerformer {
           ) {
             this.appendSteamCmdConsole(`Restarting "${server.name}" after cancel (server was running before update)…`);
             await this.instances.startForMaintenance(serverId);
-            const healthy = await this.waitForHealthy(serverId, 90_000, {
-              ignoreCancellation: true,
-            });
-            if (!healthy) {
+            const readiness = await this.waitForRestart(serverId, { ignoreCancellation: true });
+            if (readiness === "failed") {
               throw new Error("Update was cancelled before SteamCMD, but the server did not return to running");
             }
           }
@@ -504,8 +521,8 @@ export class UpdatePerformer {
         if (wasRunning) {
           this.checkpointJob(job, "rollback-restarting-server");
           await this.instances.startForMaintenance(serverId);
-          const rollbackHealthy = await this.waitForHealthy(serverId, 90_000, { ignoreCancellation: true });
-          if (!rollbackHealthy) {
+          const rollbackReadiness = await this.waitForRestart(serverId, { ignoreCancellation: true });
+          if (rollbackReadiness === "failed") {
             throw new Error("Rollback ran but the server did not return to running");
           }
         }
@@ -593,11 +610,12 @@ export class UpdatePerformer {
         }
         this.checkpointJob(job, "files-applied");
 
+        let restartReadiness: RestartReadiness = "running";
         if (wasRunning) {
           this.checkpointJob(job, "restarting-server");
           await this.instances.startForMaintenance(serverId);
-          const healthy = await this.waitForHealthy(serverId, 90_000);
-          if (!healthy) {
+          restartReadiness = await this.waitForRestart(serverId);
+          if (restartReadiness === "failed") {
             throw new Error("Verification OK but the server did not return to running");
           }
         }
@@ -606,9 +624,11 @@ export class UpdatePerformer {
         this.addJobEvent(
           job,
           "update_completed",
-          "info",
+          restartReadiness === "slow-start" ? "warning" : "info",
           wasRunning
-            ? `Integrity verified for "${server.name}" and the server was restarted`
+            ? restartReadiness === "slow-start"
+              ? `Integrity verified for "${server.name}"; the server was restarted and is still starting`
+              : `Integrity verified for "${server.name}" and the server was restarted`
             : `Integrity verified for "${server.name}"`,
         );
         this.dropUnwrittenUpdateLog(job);

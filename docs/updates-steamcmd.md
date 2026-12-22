@@ -101,6 +101,12 @@ the map; omitting it after a stop would leave the server stopped. Stopped-server
 auto-update still uses the normal stopped `updateServer` path. Full job model:
 [maintenance.md](maintenance.md).
 
+**Restart readiness (#760):** after files apply (or a rollback restore), the job waits up to
+5 minutes (`SERVER_RESTART_READY_WAIT_MS`) for `running`. Only a stopped or errored server counts
+as a failed restart (update rolls back; rollback/verify throw). A server that is still `starting`
+when the wait ends is treated as a slow ASA boot — the job completes with a warning event and no
+rollback.
+
 An update produces exactly one stable `pre_update` archive set and does not create a
 `pre_stop` set for the same job. See [backups.md](backups.md).
 
