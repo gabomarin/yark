@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { findPortConflicts, validateProfileInput } from "@backend/domains/instances/validation";
+import {
+  findPortConflicts,
+  formatProfileValidationIssues,
+  validateProfileInput,
+} from "@backend/domains/instances/validation";
+import { sanitizeDiagnosticText } from "@shared/credential-redaction";
 import type { ServerProfile, ServerProfileInput } from "@shared/types";
 import { offsetPort, PORT_MAX, PORT_MIN } from "@shared/types";
 
@@ -184,6 +189,25 @@ describe("validateProfileInput", () => {
   it("rejects incompatible installDir segments", () => {
     const issues = validateProfileInput(validInput({ installDir: "C:\\asa\\bad*folder" }));
     expect(issues.some((i) => i.field === "installDir")).toBe(true);
+  });
+});
+
+describe("formatProfileValidationIssues", () => {
+  it("keeps a short admin password error readable after IPC sanitizing (#757)", () => {
+    const message = formatProfileValidationIssues(validateProfileInput(validInput({ adminPassword: "ab" })));
+
+    expect(message).toBe("Admin password must be at least 4 characters");
+    expect(sanitizeDiagnosticText(message)).toBe(message);
+  });
+
+  it("prefixes non-password fields and keeps every issue after sanitizing", () => {
+    const message = formatProfileValidationIssues([
+      { field: "sessionName", message: "Session name required" },
+      { field: "adminPassword", message: "Admin password must be at least 4 characters" },
+    ]);
+
+    expect(message).toBe("sessionName: Session name required | Admin password must be at least 4 characters");
+    expect(sanitizeDiagnosticText(message)).toBe(message);
   });
 });
 

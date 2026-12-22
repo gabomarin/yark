@@ -24,7 +24,7 @@ import type { ServerRepository } from "../../infra/db/server-repository";
 import type { OperatorClosedExit, ProcessManager, UnexpectedManagedExit } from "../../infra/process/process-manager";
 import type { RconSessionManager } from "../../infra/rcon/rcon-session-manager";
 import { mapIdentityStartBlockers } from "@shared/asa/map-identity";
-import { findPortConflicts, validateProfileInput } from "./validation";
+import { findPortConflicts, formatProfileValidationIssues, validateProfileInput } from "./validation";
 import { checkClusterCompliance } from "../cluster/compliance";
 import type { ListedPlayer } from "../backups/list-players";
 import type { BanListEntry } from "./ban-list";
@@ -527,7 +527,7 @@ export class InstanceService extends EventEmitter {
 
       const issues = validateProfileInput(profile);
       if (issues.length > 0) {
-        throw new Error(issues.map((issue) => `${issue.field}: ${issue.message}`).join(" | "));
+        throw new Error(formatProfileValidationIssues(issues));
       }
 
       // Refresh install health for UI, but do not block Enable — Start/spawn
