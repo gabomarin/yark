@@ -360,7 +360,9 @@ export function useServerForm(options: UseServerFormOptions): {
           options.onSaved();
           return true;
         }
-        setError(result.error ?? "Could not save the server");
+        setError(
+          result.error !== undefined && result.error.trim().length > 0 ? result.error : "Could not save the server",
+        );
         return false;
       },
       () => {

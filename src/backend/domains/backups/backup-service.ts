@@ -263,7 +263,7 @@ export class BackupService extends EventEmitter {
   /**
    * Per-player profile archive on connect/disconnect.
    * Copies matching `.arkprofile*` files for `playerKey` only.
-   * Disconnect waits briefly for ASA to flush the profile to disk.
+   * Never sends RCON `SaveWorld`; disconnect waits briefly for ASA to write the profile.
    */
   async createPlayerSessionBackup(
     serverId: string,
@@ -277,8 +277,7 @@ export class BackupService extends EventEmitter {
     }
     const notes = formatPlayerSessionNotes(event, key, playerName);
     const type = event === "connect" ? "player_connect" : "player_disconnect";
-    // Same hot-path flush as createBackups — profiles may only exist in memory until SaveWorld.
-    await this.createPipeline.flushWorldIfActive(serverId);
+    // No SaveWorld: a world save per join/leave would hitch busy servers (#754).
     return this.createPipeline.createSingleBackup(serverId, type, "players", notes, {
       playerKey: key,
       waitForProfile: event === "disconnect",
@@ -326,9 +325,15 @@ export class BackupService extends EventEmitter {
     }
   }
 
+  /**
+   * Packages the world already written on disk (`AutoSavePeriodMinutes`) without
+   * sending RCON `SaveWorld` (#753).
+   */
   async createScheduledBackup(serverId: string): Promise<BackupRecord[]> {
     if (this.preStopBackupServers.has(serverId)) return [];
-    return this.createPipeline.createBackups(serverId, "scheduled", "Scheduled backup", [...SCHEDULED_BACKUP_KINDS]);
+    return this.createPipeline.createBackups(serverId, "scheduled", "Scheduled backup", [...SCHEDULED_BACKUP_KINDS], {
+      skipFlush: true,
+    });
   }
 
   async createPreUpdateBackupForJob(

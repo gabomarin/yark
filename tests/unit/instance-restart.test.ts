@@ -140,6 +140,7 @@ describe("InstanceService.restart", () => {
 
     await service.restart(profile.id, { openNativeConsole: true });
 
+    expect(processes.beginGracefulStop).toHaveBeenCalledWith(profile, { saveOrigin: "restart" });
     expect(backups.createPreStopBackup).not.toHaveBeenCalled();
     expect(backups.createPreRestartBackup).toHaveBeenCalledWith(
       profile.id,

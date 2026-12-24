@@ -45,7 +45,7 @@ export const site = {
   tagline:
     "Built for people who host local ARK: Survival Ascended dedicated servers on Windows.",
   description:
-    "YARK is a free Windows desktop app to manage local ARK: Survival Ascended dedicated servers — profiles, SteamCMD updates, CurseForge mod IDs, backups, logs, clusters, and INI configuration in one place. Public prerelease.",
+    "YARK is a free Windows desktop app to manage local ARK: Survival Ascended dedicated servers — profiles, SteamCMD updates, CurseForge mod IDs, backups, logs, clusters, and INI configuration in one place. Free, open source, and actively developed.",
   keywords: [
     "ARK Survival Ascended server manager",
     "ASA dedicated server manager",
@@ -57,7 +57,7 @@ export const site = {
     "YARK server manager",
   ],
   version,
-  statusLabel: `Public prerelease · v${version} · not production-ready`,
+  statusLabel: `Public beta · v${version} · actively developed`,
   repoUrl: "https://github.com/gabomarin/yark",
   releasesUrl: "https://github.com/gabomarin/yark/releases",
   discordUrl: "https://discord.gg/DQ8nes63w7",

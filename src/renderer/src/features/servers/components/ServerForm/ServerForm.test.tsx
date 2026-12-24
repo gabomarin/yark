@@ -206,6 +206,28 @@ describe("ServerForm", () => {
     expect(screen.queryByText(/unsaved server changes/i)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["Admin password must be at least 4 characters", /admin password must be at least 4 characters/i],
+    ["", /could not save the server/i],
+  ])("shows the save error text in the alert (error %j) (#757)", async (error, expected) => {
+    const user = userEvent.setup();
+    window.api = {
+      ...(window.api ?? {}),
+      updateServer: vi.fn(async () => ({ ok: false as const, error })),
+    } as typeof window.api;
+
+    render(
+      <AppProviders>
+        <ServerForm initial={profile({ id: "srv-a", name: "The Island" })} onCancel={vi.fn()} onSaved={vi.fn()} />
+      </AppProviders>,
+    );
+
+    await user.type(screen.getByRole("textbox", { name: /^name$/i }), " X");
+    await user.click(screen.getByRole("button", { name: /^save changes$/i }));
+
+    expect((await screen.findByText(expected)).closest("[role='alert']")).not.toBeNull();
+  });
+
   it("confirms before shell navigation discards a dirty create form (#292)", async () => {
     const user = userEvent.setup();
     const onLeave = vi.fn();

@@ -7,6 +7,7 @@ import {
   type LiveProcessIdentity,
 } from "@shared/settings/left-running";
 import { rconExec } from "../rcon/rcon-client";
+import { formatDevSaveWorldLog, type SaveWorldOrigin } from "../rcon/save-world-origin";
 import type { AsaStartupFailure } from "@shared/asa/asa-startup-failure";
 import { createAdoptedChildHandle } from "./adopted-child";
 import { killWinProcessTreeAsync } from "./kill-win-process-tree";
@@ -26,6 +27,7 @@ import {
 import {
   beginGracefulStop as beginGracefulStopForHost,
   finishGracefulStop as finishGracefulStopForHost,
+  type BeginGracefulStopOptions,
   type BeginGracefulStopResult,
   type FinishGracefulStopResult,
   type GracefulStopHandle,
@@ -62,6 +64,8 @@ export interface UnexpectedManagedExit {
 export type ManagedRconExecutor = (serverId: string, command: string) => Promise<string>;
 
 export interface ProcessManagerOptions {
+  /** Unpackaged dev build (`!app.isPackaged`); enables `[dev]` runtime diagnostics (#753). */
+  devMode?: boolean;
   /** Timeout waiting for readiness (RCON / log). Default 10 minutes. */
   readyTimeoutMs?: number;
   /** Interval between RCON attempts. Default 3s. */
@@ -113,6 +117,7 @@ export class ProcessManager extends EventEmitter {
   private readonly runtimeLogs = new Map<string, string[]>();
   /** Incomplete trailing line per server+source while chunks arrive mid-line. */
   private readonly runtimePartials = new Map<string, string>();
+  private readonly devMode: boolean;
   private readonly readyTimeoutMs: number;
   private readonly readyPollMs: number;
   private readonly readyProbeMinWaitMs: number;
@@ -130,6 +135,7 @@ export class ProcessManager extends EventEmitter {
 
   constructor(options?: ProcessManagerOptions) {
     super();
+    this.devMode = options?.devMode === true;
     this.readyTimeoutMs = options?.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS;
     this.readyPollMs = options?.readyPollMs ?? DEFAULT_READY_POLL_MS;
     this.readyProbeMinWaitMs = options?.readyProbeMinWaitMs ?? DEFAULT_READY_PROBE_MIN_WAIT_MS;
@@ -259,8 +265,11 @@ export class ProcessManager extends EventEmitter {
    * succeeded and the process is still managed; `killed` means RCON failed
    * and the process was terminated; `absent` means nothing was running.
    */
-  async beginGracefulStop(profile: ServerProfile): Promise<BeginGracefulStopResult> {
-    return beginGracefulStopForHost(this.gracefulStopHost(), profile);
+  async beginGracefulStop(
+    profile: ServerProfile,
+    options?: BeginGracefulStopOptions,
+  ): Promise<BeginGracefulStopResult> {
+    return beginGracefulStopForHost(this.gracefulStopHost(), profile, options);
   }
 
   /**
@@ -411,6 +420,7 @@ export class ProcessManager extends EventEmitter {
 
   private gracefulStopHost(): ProcessGracefulStopHost {
     return {
+      devMode: this.devMode,
       getManaged: (serverId) => this.processes.get(serverId),
       appendRuntimeLog: (serverId, source, message) => this.appendRuntimeLog(serverId, source, message),
       emitStatus: (serverId) => this.emitStatus(serverId),
@@ -674,5 +684,11 @@ export class ProcessManager extends EventEmitter {
   /** Append a line to the in-memory Runtime log (also used by temporary INI lock watch). */
   appendRuntimeLog(serverId: string, source: string, message: string): void {
     appendProcessRuntimeLog(this.runtimeLogs, this.knownSecrets, serverId, source, message);
+  }
+
+  /** Dev-only origin line when YARK sends RCON `SaveWorld` (#753). */
+  logDevSaveWorldOrigin(serverId: string, origin: SaveWorldOrigin, detail?: string): void {
+    if (!this.devMode) return;
+    this.appendRuntimeLog(serverId, "system", formatDevSaveWorldLog(origin, detail));
   }
 }

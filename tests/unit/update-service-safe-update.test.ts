@@ -115,6 +115,7 @@ type Harness = {
   };
   runSteamUpdate: ReturnType<typeof vi.fn>;
   waitForHealthy: ReturnType<typeof vi.fn>;
+  processes: { getStatus: ReturnType<typeof vi.fn> };
   performUpdate: () => Promise<void>;
   performVerify: () => Promise<void>;
   logDir: string;
@@ -228,6 +229,7 @@ function createHarness(options?: {
     backups,
     runSteamUpdate,
     waitForHealthy,
+    processes,
     performUpdate: () =>
       (service as unknown as { performUpdateServer: (id: string) => Promise<void> }).performUpdateServer(profile.id),
     performVerify: () =>
@@ -889,6 +891,99 @@ describe("UpdateService safe update orchestration", () => {
       expect.objectContaining({ onProgressMessage: expect.any(Function) }),
     );
     expect(h.order).toEqual(["stop", "pre_update", "steam", "restore", "start"]);
+  });
+
+  it("does not roll back a successful update when the server is only slow to reach running (#760)", async () => {
+    const h = createHarness({ wasRunning: true, healthy: false });
+    dirs.push(h.logDir);
+    h.processes.getStatus.mockReturnValue({ status: "starting" });
+
+    await expect(h.performUpdate()).resolves.toBeUndefined();
+
+    expect(h.backups.restoreBackupForJob).not.toHaveBeenCalled();
+    expect(h.order).toEqual(["stop", "pre_update", "steam", "start"]);
+    expect(h.waitForHealthy).toHaveBeenCalledWith(h.profile.id, 5 * 60_000, undefined);
+  });
+
+  it("still rolls back when the server stops or errors after the update restart (#760)", async () => {
+    const h = createHarness({ wasRunning: true, healthy: false });
+    dirs.push(h.logDir);
+    h.processes.getStatus.mockReturnValue({ status: "error" });
+
+    // The rollback restart also fails here (status stays `error`), so its error surfaces.
+    await expect(h.performUpdate()).rejects.toThrow(/did not return to running/i);
+
+    expect(h.backups.restoreBackupForJob).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not block a rollback restart that is only slow to reach running (#760)", async () => {
+    const h = createHarness({
+      wasRunning: true,
+      steam: { code: 1, stderr: "boom" },
+      healthy: false,
+    });
+    dirs.push(h.logDir);
+    h.processes.getStatus.mockReturnValue({ status: "starting" });
+
+    await expect(h.performUpdate()).rejects.toThrow(/SteamCMD exited with code 1/);
+
+    expect(h.order).toEqual(["stop", "pre_update", "steam", "restore", "start"]);
+  });
+
+  it("reports a slow-starting server as a warning after verify (#760)", async () => {
+    const h = createHarness({ wasRunning: true, healthy: false });
+    dirs.push(h.logDir);
+    h.processes.getStatus.mockReturnValue({ status: "starting" });
+    const events: Array<{ type: string; severity: string; message: string }> = [];
+    h.service.on("job-event", (event) => events.push(event));
+
+    await expect(h.performVerify()).resolves.toBeUndefined();
+
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "update_completed",
+        severity: "warning",
+        message: expect.stringMatching(/still starting/i),
+      }),
+    );
+  });
+
+  it("reports a slow-starting server as a warning when finishing a recovered file job (#760)", async () => {
+    const h = createHarness({ wasRunning: false, healthy: false });
+    dirs.push(h.logDir);
+    h.processes.getStatus.mockReturnValue({ status: "starting" });
+    const events: Array<{ type: string; severity: string; message: string }> = [];
+    h.service.on("job-event", (event) => events.push(event));
+    const now = new Date().toISOString();
+    const job = {
+      id: "recovered-verify",
+      type: "verify-files" as const,
+      serverId: h.profile.id,
+      attempts: 1,
+      maxAttempts: 3,
+      status: "running" as const,
+      phase: "files-applied",
+      createdAt: now,
+      updatedAt: now,
+      lastError: null,
+      recoveryReason: null,
+      idempotencyKey: `verify-files:${h.profile.id}:`,
+      operatorRetryAllowed: false,
+      context: { wasRunning: true, steamCmdExitCode: 0, appliedBuildId: "123" },
+    };
+
+    await (
+      h.service as unknown as { finishRecoveredFileJob: (input: typeof job) => Promise<void> }
+    ).finishRecoveredFileJob(job);
+
+    expect(h.instances.startForMaintenance).toHaveBeenCalledWith(h.profile.id);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "update_completed",
+        severity: "warning",
+        message: expect.stringMatching(/still starting/i),
+      }),
+    );
   });
 
   it("verify stops and restarts when running, without pre_update or rollback", async () => {

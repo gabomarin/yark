@@ -29,12 +29,71 @@ export const faqItems: FaqItem[] = [
       </p>`,
   },
   {
-    question: "Is it production-ready?",
+    question: "Is YARK free? Are any features behind a paid tier?",
     answerHtml: `
       <p>
-        No. Public builds are a <strong>prerelease</strong>. Expect rough edges
-        and breaking changes between versions. Treat it as early tooling, not a finished product.
-        Prefer backups before risky updates or restores.
+        YARK is free and open source (GPL-3.0). There is no paid tier, no account, and no
+        feature locked behind a subscription — the source is on
+        <a href="https://github.com/gabomarin/yark">GitHub</a>.
+      </p>`,
+  },
+  {
+    question: "What makes YARK different as an ASA server manager?",
+    answerHtml: `
+      <ul>
+        <li><strong>Hosted Resources</strong>: serve your admin list, ban list, or dynamic config
+          from YARK itself on a local URL, instead of a Gist, Pastebin, or web server.</li>
+        <li><strong>Configuration wizard</strong>: start from a server profile, tune pacing, breeding,
+          world, and quality-of-life settings, then review every change before it is applied.</li>
+        <li><strong>CurseForge without an API key</strong>: browse mods and manage Project IDs,
+          load order, and map-mod links from the desktop app, with no key to request or paste.</li>
+        <li><strong>Map search</strong>: find official maps and CurseForge map mods in one
+          searchable picker, then assign them to a server.</li>
+        <li><strong>Visual INI editor</strong>: searchable settings with descriptions, pinned
+          favorites, a single-player rates preview, and saves that merge edits made outside YARK.</li>
+        <li><strong>Copy configuration</strong> between servers, <strong>cluster INI templates</strong>,
+          and <strong>Import install</strong> for servers you already have.</li>
+        <li><strong>Maintenance</strong>: scheduled restarts with in-game chat warnings, an optional
+          wild dino wipe, and opt-in auto-update.</li>
+      </ul>`,
+  },
+  {
+    question: "How do I keep an admin list (AdminListURL) without hosting a file on the internet?",
+    answerHtml: `
+      <p>
+        ASA reads admins from <code>AdminListURL</code>, which normally means keeping a text file
+        on a Gist, Pastebin, or web server — and if that host goes down or changes the link, your
+        admins lose access. With <strong>Hosted Resources</strong>, YARK serves the list itself on a
+        local-only URL (<code>http://127.0.0.1:&lt;port&gt;/…</code>) intended for an ASA server
+        running on the same PC. You edit it from YARK, every save keeps a revision you can restore, and on the RCON
+        <strong>Admins</strong> tab you can add or remove admins directly. The same works for ban
+        lists and dynamic config. Hosted Resources is experimental and off by default; YARK has to be
+        open (close-to-tray is fine) for the URL to answer. See
+        <a href="${import.meta.env.BASE_URL}docs/hosted-resources/">Hosted Resources</a>.
+      </p>`,
+  },
+  {
+    question: "Will updating or stopping the server lose world progress?",
+    answerHtml: `
+      <p>
+        YARK is built to avoid it. Safe update takes a world backup first and waits up to 5 minutes
+        for ASA to reach running after the update; a server that is still starting after that is
+        reported with a warning, not treated as a failed update. If the update itself fails, YARK
+        restores that backup. The restore covers the world, profiles, and tribes — it does not roll
+        the ASA server files back to the previous build. Stop sends
+        <code>SaveWorld</code> and waits for the world file to finish writing before closing ASA.
+        Scheduled backups and player join/leave snapshots run alongside. Still, take a backup before
+        wipes or big changes.
+      </p>`,
+  },
+  {
+    question: "Is YARK stable enough to run my server?",
+    answerHtml: `
+      <p>
+        It runs real servers today, including the author's own. It is still a <strong>0.x beta</strong>
+        under active development: new releases usually ship every week or two, every fix is listed
+        in the <a href="${import.meta.env.BASE_URL}changelog/">changelog</a>, and screens can change
+        between versions.
       </p>`,
   },
   {
@@ -128,7 +187,8 @@ export const faqItems: FaqItem[] = [
     question: "Windows SmartScreen / antivirus flags the installer. Is that expected?",
     answerHtml: `
       <p>
-        It can happen with a young prerelease. Prefer downloading only from the official
+        It can happen: the installer is not code-signed yet, so Windows has no publisher
+        reputation for it. Prefer downloading only from the official
         GitHub Releases page or the download button on this site (same release assets). Before
         running it, compare the file's SHA-256 with the digest GitHub shows for that release
         asset; the Getting started guide has the PowerShell command.

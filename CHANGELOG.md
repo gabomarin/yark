@@ -9,6 +9,21 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ## [Unreleased]
 
+## [0.29.3] - 2026-12-23
+
+### Changed
+
+- Scheduled world backups copy the world already saved on disk without sending RCON `SaveWorld`, avoiding an extra full world save hitch on every schedule cycle (#753).
+- Player join/leave profile backups archive the profile already on disk without sending RCON `SaveWorld`, so busy servers no longer pay a world save for every session edge (#754).
+
+### Fixed
+
+- Server cards no longer show “Version refreshes after you start the server” while Wildcard is deploying, or just because the server's ARK version is below the official one; it now appears only when an update is on disk and the server has not started since (#749).
+- Create server and Save changes show why they failed again: a too-short admin password error no longer reaches the form as an empty red alert (#757).
+- Updates and verifies on a running server no longer roll back or end up blocked in Downloads just because ASA is slow to finish starting; the restart wait is now 5 minutes and a server that is still starting is not treated as a failed update (#760).
+
+## [0.29.2] - 2026-12-15
+
 ### Changed
 
 - Edit server / Workspace → Server use the same **Cluster** select as create (known clusters + None), with inline warnings when you leave as the sole member, leave a multi-server cluster, or join another; cluster detail notes that launch uses the profile Cluster ID (#695).
@@ -16,6 +31,7 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ### Fixed
 
+- **Check server updates** reads the public dedicated build from SteamCMD when it is free, so a new build is noticed even while api.steamcmd.net still shows the previous one. If SteamCMD is missing or busy, the check still uses that site.
 - Discover mods table scrolls again and keeps pagination visible after staying mounted when switching from Server mods (#639).
 
 ## [0.29.1] - 2026-12-11

@@ -62,6 +62,18 @@ const serverProfileInputSchema = z.object({
   mods: z.array(z.string().trim().min(1)),
 });
 
+/**
+ * IPC errors pass through the credential sanitizer, which drops `adminPassword: …` lines as
+ * leaked secrets. Password issues therefore carry only their message, never a `field:` prefix (#757).
+ */
+const PASSWORD_ISSUE_FIELDS = new Set(["adminPassword", "serverPassword"]);
+
+export function formatProfileValidationIssues(issues: readonly ValidationIssue[]): string {
+  return issues
+    .map((issue) => (PASSWORD_ISSUE_FIELDS.has(issue.field) ? issue.message : `${issue.field}: ${issue.message}`))
+    .join(" | ");
+}
+
 export interface ValidateProfileInputOptions {
   /**
    * New profiles (`servers:create`) accept official maps or a custom map only

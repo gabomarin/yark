@@ -22,7 +22,7 @@
   <a href="https://discord.gg/DQ8nes63w7">
     <img src="https://img.shields.io/badge/Discord-join_chat-5865F2?logo=discord&logoColor=white" alt="Join the YARK Discord">
   </a>
-  <img src="https://img.shields.io/badge/status-prerelease-orange" alt="Prerelease">
+  <img src="https://img.shields.io/badge/status-active_beta-2ea44f" alt="Active beta">
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/gabomarin/yark" alt="GPL-3.0 license">
   </a>
@@ -41,8 +41,9 @@
   <a href="https://discord.gg/DQ8nes63w7">Discord</a>
 </p>
 
-> [!WARNING]
-> YARK is a public prerelease and is not production-ready. Current Windows installers are
+> [!NOTE]
+> YARK is a 0.x public beta under active development, with new releases usually every week or
+> two. Keep backups before updates, restores, and wipes. Current Windows installers are
 > unsigned, so SmartScreen may warn. Download only from the official
 > [GitHub Releases](https://github.com/gabomarin/yark/releases) page and follow the
 > [download verification guide](https://getyark.com/docs/getting-started/#verify-your-download).
@@ -57,7 +58,7 @@ sat behind paid tiers.
 
 I wanted a Windows app that was easier to live with, ran on my own machine, and did not lock
 the useful parts behind a paywall. At first it was just for my own servers. Once it became
-useful enough, I released it as a free, open-source prerelease.
+useful enough, I released it as a free, open-source project.
 
 Running an ASA dedicated server normally means coordinating SteamCMD folders, launch arguments,
 INI files, ports, backups, logs, mods, and Windows processes by hand. YARK brings those concerns

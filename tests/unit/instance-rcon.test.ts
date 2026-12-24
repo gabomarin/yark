@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { InstanceService } from "@backend/domains/instances/instance-service";
 import { InstanceLockManager } from "@backend/orchestration/instance-lock-manager";
 import type { BackupService } from "@backend/domains/backups/backup-service";
-import type { ProcessManager } from "@backend/infra/process/process-manager";
+import { ProcessManager } from "@backend/infra/process/process-manager";
 import type { ServerRepository } from "@backend/infra/db/server-repository";
 import type { ServerProfile } from "@shared/types";
 
@@ -226,5 +226,68 @@ describe("InstanceService.execRcon", () => {
     expect(sessions.send).toHaveBeenCalledWith(profile.id, "Unban 76561198000000000");
     expect(result.banned).toEqual([]);
     expect(result.warning).toBeNull();
+  });
+
+  it("logs [dev] SaveWorld origin for manual RCON and maintenance wipe in dev builds only (#753)", async () => {
+    const sessions = {
+      getStatus: vi.fn(() => ({
+        serverId: profile.id,
+        status: "connected" as const,
+        lastError: null,
+      })),
+      connect: vi.fn(),
+      send: vi.fn(async () => "ok"),
+    };
+    const repo = {
+      get: vi.fn(() => profile),
+      addEvent: vi.fn(),
+    } as unknown as ServerRepository;
+    const runningStatus = {
+      serverId: profile.id,
+      status: "running" as const,
+      processLive: true,
+      pid: 1,
+      startedAt: "2026-08-03T00:00:00.000Z",
+      lastError: null,
+    };
+
+    const devProcesses = new ProcessManager({ devMode: true });
+    vi.spyOn(devProcesses, "isActive").mockReturnValue(true);
+    vi.spyOn(devProcesses, "getStatus").mockReturnValue(runningStatus);
+    vi.spyOn(devProcesses, "applyRuntimePorts").mockReturnValue(profile);
+    const devService = new InstanceService(repo, devProcesses, {} as BackupService, new InstanceLockManager());
+    (devService as unknown as { rconSessions: typeof sessions }).rconSessions = sessions;
+
+    await devService.sendRcon(profile.id, "cheat SaveWorld");
+    await devService.sendRcon(profile.id, "ServerChat SaveWorld");
+    await devService.execRcon(profile.id, "SaveWorld", { recordEvent: false });
+    await devService.execRcon(profile.id, "SaveWorld", {
+      recordEvent: false,
+      saveOrigin: "maintenance wild-dino wipe",
+    });
+
+    const devLines = devProcesses.getRuntimeLogSnapshot(profile.id);
+    expect(devLines).toHaveLength(2);
+    expect(devLines[0]).toContain("[dev] SaveWorld sent (origin: manual RCON)");
+    expect(devLines[1]).toContain("[dev] SaveWorld sent (origin: maintenance wild-dino wipe)");
+
+    const packagedProcesses = new ProcessManager({ devMode: false });
+    vi.spyOn(packagedProcesses, "isActive").mockReturnValue(true);
+    vi.spyOn(packagedProcesses, "getStatus").mockReturnValue(runningStatus);
+    vi.spyOn(packagedProcesses, "applyRuntimePorts").mockReturnValue(profile);
+    const packagedService = new InstanceService(
+      repo,
+      packagedProcesses,
+      {} as BackupService,
+      new InstanceLockManager(),
+    );
+    (packagedService as unknown as { rconSessions: typeof sessions }).rconSessions = sessions;
+
+    await packagedService.sendRcon(profile.id, "SaveWorld");
+    await packagedService.execRcon(profile.id, "SaveWorld", {
+      recordEvent: false,
+      saveOrigin: "maintenance wild-dino wipe",
+    });
+    expect(packagedProcesses.getRuntimeLogSnapshot(profile.id)).toEqual([]);
   });
 });

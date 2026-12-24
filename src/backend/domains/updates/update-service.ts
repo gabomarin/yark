@@ -22,7 +22,7 @@ import type { InstanceLockManager } from "../../orchestration/instance-lock-mana
 import type { AppSettingsRepository } from "../../infra/db/app-settings-repository";
 import { toCriticalJobSummary } from "../../orchestration/critical-job-recovery";
 import { updateLogFileNameForJob, type UpdateCriticalJob, type UpdateCriticalJobContext } from "./update-critical-jobs";
-import { isPreUpdateBackupEvidenceComplete } from "./update-server-jobs";
+import { awaitRestartReadiness, isPreUpdateBackupEvidenceComplete, type RestartReadiness } from "./update-server-jobs";
 import {
   deriveSteamCmdStatusOperation,
   deriveSteamCmdStatusServerId,
@@ -38,6 +38,7 @@ import {
 } from "./steamcmd-content-cache";
 import { CriticalJobRecoveryBlockedError, UpdatePerformer } from "./update-perform";
 import { SteamCmdRunner, type CommandResult, type SteamCmdFilesOperation } from "./steamcmd-run";
+import { querySteamCmdPublicBuildId } from "./steamcmd-public-build";
 import { SteamCmdProgressRuntime } from "./steamcmd-progress-runtime";
 import { UpdateQueueRuntime } from "./update-queue-runtime";
 import { SteamCmdInstall } from "./steamcmd-install";
@@ -57,6 +58,8 @@ function delay(ms: number): Promise<void> {
 export class UpdateService extends EventEmitter {
   private cancelRequested = false;
   private pauseRequested = false;
+  /** In-flight SteamCMD app-info query. File jobs wait for it so two steamcmd.exe do not overlap. */
+  private dedicatedPublicBuildQuery: Promise<string | null> | null = null;
   private readonly steamCmdInstall: SteamCmdInstall;
   private readonly progressRuntime: SteamCmdProgressRuntime;
   private readonly queueRuntime: UpdateQueueRuntime;
@@ -221,6 +224,31 @@ export class UpdateService extends EventEmitter {
   /** Facade for tests / queue host — discovery lives on {@link SteamCmdInstall}. */
   async findSteamCmdExecutable(): Promise<string | null> {
     return this.steamCmdInstall.findSteamCmdExecutable();
+  }
+
+  /**
+   * Public dedicated build from SteamCMD app info (`build <id>`), or null when
+   * SteamCMD is missing, busy with a download, or the query fails.
+   * Does not run `app_update`.
+   */
+  queryDedicatedPublicBuild(): Promise<string | null> {
+    if (this.dedicatedPublicBuildQuery !== null) {
+      return this.dedicatedPublicBuildQuery;
+    }
+    if (this.getSteamCmdStatus().busy) {
+      return Promise.resolve(null);
+    }
+    const executablePath = this.findSteamCmdExecutableCached();
+    if (executablePath === null) {
+      return Promise.resolve(null);
+    }
+    const pending = querySteamCmdPublicBuildId(executablePath).finally(() => {
+      if (this.dedicatedPublicBuildQuery === pending) {
+        this.dedicatedPublicBuildQuery = null;
+      }
+    });
+    this.dedicatedPublicBuildQuery = pending;
+    return pending;
   }
 
   async ensureSteamCmdReadyForOperator(
@@ -509,11 +537,14 @@ export class UpdateService extends EventEmitter {
     await this.queueRuntime.processQueue();
   }
 
-  private runSteamUpdate(
+  private async runSteamUpdate(
     installDir: string,
     operation: SteamCmdFilesOperation,
     serverId: string,
   ): Promise<CommandResult> {
+    if (this.dedicatedPublicBuildQuery !== null) {
+      await this.dedicatedPublicBuildQuery.catch(() => undefined);
+    }
     return this.steamCmdRunner.runSteamUpdate(installDir, operation, serverId);
   }
 
@@ -580,6 +611,16 @@ export class UpdateService extends EventEmitter {
     }
     if (options?.ignoreCancellation !== true) this.assertNotCancelled();
     return false;
+  }
+
+  /** A restarted server that is still `starting` after the wait is not a failed restart (#760). */
+  private async waitForRestartReadiness(serverId: string, options?: { ignoreCancellation?: boolean }) {
+    return awaitRestartReadiness({
+      serverId,
+      waitForHealthy: (id, timeoutMs, opts) => this.waitForHealthy(id, timeoutMs, opts),
+      getRuntimeStatus: (id) => this.processes.getStatus(id).status,
+      options,
+    });
   }
 
   private clearSteamCmdConsole(): void {
@@ -654,11 +695,12 @@ export class UpdateService extends EventEmitter {
     const server = this.servers.get(job.serverId);
     if (server === null) throw new Error("Server does not exist");
 
+    let readiness: RestartReadiness = "running";
     if (job.context.wasRunning === true && !this.processes.isActive(job.serverId)) {
       this.checkpointJob(job, "restarting-server");
       await this.instances.startForMaintenance(job.serverId);
-      const healthy = await this.waitForHealthy(job.serverId, 90_000);
-      if (!healthy) {
+      readiness = await this.waitForRestartReadiness(job.serverId);
+      if (readiness === "failed") {
         throw new Error("Server did not reach running state while completing recovered work");
       }
     }
@@ -666,8 +708,10 @@ export class UpdateService extends EventEmitter {
     this.addJobEvent(
       job,
       "update_completed",
-      "info",
-      `Recovered ${job.type} reconciled after the persisted files-applied checkpoint`,
+      readiness === "slow-start" ? "warning" : "info",
+      readiness === "slow-start"
+        ? `Recovered ${job.type} reconciled after the persisted files-applied checkpoint; the server was restarted and is still starting`
+        : `Recovered ${job.type} reconciled after the persisted files-applied checkpoint`,
     );
   }
 
@@ -705,8 +749,8 @@ export class UpdateService extends EventEmitter {
     if (job.context.wasRunning === true && !this.processes.isActive(job.serverId)) {
       this.checkpointJob(job, "rollback-restarting-server");
       await this.instances.startForMaintenance(job.serverId);
-      const healthy = await this.waitForHealthy(job.serverId, 90_000, { ignoreCancellation: true });
-      if (!healthy) {
+      const readiness = await this.waitForRestartReadiness(job.serverId, { ignoreCancellation: true });
+      if (readiness === "failed") {
         throw new Error("Rollback completed but the server did not return to running");
       }
     }

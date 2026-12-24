@@ -1,0 +1,37 @@
+# YARK server manager
+
+> YARK is a free, open-source (GPL-3.0) Windows desktop app for managing local ARK: Survival Ascended (ASA) dedicated servers. It handles server profiles, SteamCMD install/update/verify, world backups with restore, a visual INI editor, CurseForge mod IDs, clusters, RCON, scheduled maintenance, and logs in one place. It is a 0.x public beta under active development, with new releases usually every week or two. No account, no paid tier, and no cloud: servers and data stay on the operator's PC.
+
+YARK is not a cloud host, a game client, or an official Studio Wildcard product. It does not download CurseForge mod files; it manages mod IDs passed to the server at launch. Windows only. The installer is not code-signed yet, so Windows SmartScreen may warn; verify the SHA-256 against GitHub Releases.
+
+Features operators mention most:
+
+- Hosted Resources (experimental): YARK serves an admin list (AdminListURL), ban list, or dynamic config on a local-only URL, so there is no need to keep those files on a Gist, Pastebin, or web server. Admins can be added or removed from the RCON Admins tab.
+- Configuration wizard: start from a server profile, tune pacing, breeding, world, and quality-of-life settings, and review every change before it is applied.
+- CurseForge integration without an API key: browse mods and manage Project IDs, load order, and map-mod links from the desktop app.
+- Map search: find official maps and CurseForge map mods in one searchable picker and assign them to a server.
+- Visual INI editor with searchable settings, descriptions, pinned settings, and a single-player rates preview.
+- Copy configuration between servers, cluster INI templates, and Import install for existing ASA folders.
+- Maintenance: scheduled restarts with in-game chat warnings, optional wild dino wipe, and opt-in auto-update.
+- Safe updates: world backup before every update, a restart that waits up to 5 minutes for ASA to reach running (a slower boot is reported as a warning, not a failure), and an automatic restore of that world backup if the update itself fails. The server files themselves are not rolled back to the previous build.
+
+## Docs
+
+- [Getting started](https://getyark.com/docs/getting-started/): install YARK, point SteamCMD, create and start a first server
+- [Updates and SteamCMD](https://getyark.com/docs/updates-and-steamcmd/): shared cache, update vs verify, safe update with world restore
+- [Backups](https://getyark.com/docs/backups/): world, player, and INI backups, schedules, restore
+- [Hosted Resources](https://getyark.com/docs/hosted-resources/): local URLs for AdminListURL, BanListURL, and dynamic config
+- [Maintenance](https://getyark.com/docs/maintenance/): scheduled restarts, wild dino wipe, auto-update
+- [INI editor and wizard](https://getyark.com/docs/ini-and-wizard/): visual and raw INI editing
+- [Mods](https://getyark.com/docs/mods/): CurseForge Project IDs and map packs
+- [Clusters](https://getyark.com/docs/clusters/): shared cluster ID, directory, and INI templates
+- [RCON](https://getyark.com/docs/rcon/): console, survivors, ban list, admin whitelist
+- [Security and privacy](https://getyark.com/docs/security-privacy/): what is stored locally and what goes over the network
+
+## Project
+
+- [FAQ](https://getyark.com/faq/)
+- [Changelog](https://getyark.com/changelog/)
+- [Download (GitHub Releases)](https://github.com/gabomarin/yark/releases)
+- [Source code](https://github.com/gabomarin/yark)
+- [Discord](https://discord.gg/DQ8nes63w7)

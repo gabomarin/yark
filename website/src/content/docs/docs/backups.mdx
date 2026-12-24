@@ -65,8 +65,8 @@ New archives are named `{server}-{kind}-{type}-…-{YYYYMMDD-HHmmss}.zip` (compa
 | Trigger | Behavior |
 | --- | --- |
 | Manual create | World/INI tabs create that kind; Players has no manual “all players” button; flushes world via RCON `SaveWorld` when active |
-| World schedule | Optional; **world only**; server must be **active**; interval minimum 5 minutes |
-| Player join/leave | Session watcher snapshots (not gated by the world schedule) |
+| World schedule | Optional; **world only**; server must be **active**; interval minimum 5 minutes; copies the last on-disk autosave without RCON `SaveWorld` |
+| Player join/leave | Session watcher snapshots of that player's profile files only, without a world `SaveWorld` (not gated by the world schedule) |
 | INI-on-save | Debounced after a successful INI save |
 | Stop | Best-effort **`pre_stop`** (world) after graceful exit |
 | Restart | Fail-hard **`pre_restart`** (world) after stop, before start |

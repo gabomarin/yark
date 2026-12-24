@@ -27,6 +27,43 @@ const DEFAULT_RECENT_CHANGELOG_LIMIT = 8;
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.29.3",
+    date: "2026-12-23",
+    sections: [
+      {
+        title: "Changed",
+        items: [
+          "Scheduled world backups and player join/leave profile backups copy what is already saved on disk instead of sending SaveWorld first, so busy servers no longer hitch on every backup.",
+        ],
+      },
+      {
+        title: "Fixed",
+        items: [
+          "Updating or verifying a running server no longer rolls back or gets stuck in Downloads just because ASA is slow to finish starting. YARK now waits up to 5 minutes and treats a server that is still starting as a successful update.",
+          "Create server and Save changes show the reason again when they fail, such as an admin password that is too short, instead of an empty red alert.",
+          "Server cards no longer say the version refreshes after you start the server while Wildcard is deploying, or only because the ARK version is behind the official one.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.29.2",
+    date: "2026-12-15",
+    sections: [
+      {
+        title: "Changed",
+        items: ["On Discover mods, changing page scrolls the catalog table back to the top."],
+      },
+      {
+        title: "Fixed",
+        items: [
+          "On Overview, Check server updates reads the public dedicated build from SteamCMD when it is free, so a new build shows up even while api.steamcmd.net still lists the previous one. If SteamCMD is missing or busy, the check still uses that site.",
+          "On Discover mods, the catalog table scrolls again and keeps pagination visible after you switch back from Server mods.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.29.1",
     date: "2026-12-11",
     sections: [

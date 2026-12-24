@@ -1,5 +1,6 @@
 import { type ChildProcess } from "node:child_process";
 import type { ServerProfile } from "@shared/types";
+import { formatDevSaveWorldLog, type GracefulStopSaveOrigin } from "../rcon/save-world-origin";
 import type { AsaLogSessionAnchor } from "./asa-log-tail";
 import type { ProcessStartManaged } from "./process-start";
 import {
@@ -27,7 +28,12 @@ export type BeginGracefulStopResult =
 
 export type FinishGracefulStopResult = "stopped" | "already_exited" | "replaced";
 
+export interface BeginGracefulStopOptions {
+  saveOrigin?: GracefulStopSaveOrigin;
+}
+
 export interface ProcessGracefulStopHost {
+  devMode?: boolean;
   getManaged(serverId: string): ProcessStartManaged | undefined;
   appendRuntimeLog(serverId: string, source: string, message: string): void;
   emitStatus(serverId: string): void;
@@ -142,6 +148,7 @@ async function shutdownAfterDoExit(
 export async function beginGracefulStop(
   host: ProcessGracefulStopHost,
   profile: ServerProfile,
+  options?: BeginGracefulStopOptions,
 ): Promise<BeginGracefulStopResult> {
   const managed = host.getManaged(profile.id);
   if (managed === undefined) return { phase: "absent", handle: null };
@@ -158,6 +165,9 @@ export async function beginGracefulStop(
   try {
     await host.executeRcon(profile, "SaveWorld");
     host.appendRuntimeLog(profile.id, "system", "SaveWorld sent");
+    if (host.devMode === true) {
+      host.appendRuntimeLog(profile.id, "system", formatDevSaveWorldLog(options?.saveOrigin ?? "stop"));
+    }
     const saveWait = await waitForWorldSaveUpdate({
       ...clock(host),
       before: handle.worldSave,

@@ -303,6 +303,22 @@ describe("handleValidated", () => {
     expect(result.error).toContain("••••••••");
   });
 
+  it("never returns an empty error when sanitizing drops the whole message (#757)", async () => {
+    const { handleValidated } = await import("../../src/main/ipc-validate");
+    handleValidated("test:omitted-err", z.tuple([]), () => {
+      throw new Error("adminPassword: Admin password must be at least 4 characters");
+    });
+
+    const handler = handleMock.mock.calls[0]?.[1] as (
+      event: unknown,
+      ...args: unknown[]
+    ) => Promise<{ ok: boolean; error?: string }>;
+
+    const result = await handler({});
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/details were withheld/i);
+  });
+
   it("redacts known live secrets in IPC error strings", async () => {
     const { handleValidated, setIpcDiagnosticKnownSecrets } = await import("../../src/main/ipc-validate");
     setIpcDiagnosticKnownSecrets(() => ["hunter2-secret"]);

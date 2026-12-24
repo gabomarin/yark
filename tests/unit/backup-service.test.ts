@@ -14,7 +14,7 @@ import {
 import { extractZip } from "@backend/domains/backups/backup-archive";
 import { BackupReconciler } from "@backend/domains/backups/backup-reconcile";
 import { rconExec } from "@backend/infra/rcon/rcon-client";
-import type { ProcessManager } from "@backend/infra/process/process-manager";
+import { ProcessManager } from "@backend/infra/process/process-manager";
 import type { ServerRepository } from "@backend/infra/db/server-repository";
 import type { AppSettingsRepository } from "@backend/infra/db/app-settings-repository";
 import type { ServerProfile } from "@shared/types";
@@ -735,11 +735,59 @@ describe("BackupService kinds and retention", () => {
     await expect(service.restoreBackup(profile.id, started.id)).rejects.toThrow(/legacy layout/i);
   });
 
-  it("flushes SaveWorld before player session backup when server is running", async () => {
-    isActive.mockReturnValue(true);
-    const record = await service.createPlayerSessionBackup(profile.id, "disconnect", "76561198000000000", "Alice");
-    expect(record).not.toBeNull();
+  it("skips SaveWorld on scheduled world backups while manual Backup now still flushes (#753)", async () => {
+    const devProcesses = new ProcessManager({ devMode: true });
+    vi.spyOn(devProcesses, "isActive").mockReturnValue(true);
+    vi.spyOn(devProcesses, "applyRuntimePorts").mockImplementation((p: ServerProfile) => p);
+    const devService = new BackupService(servers, repo, devProcesses, settings, join(installDir, "_root"));
+
+    const scheduledRecords = await devService.createScheduledBackup(profile.id);
+    expect(scheduledRecords).toHaveLength(1);
+    expect(scheduledRecords[0]?.type).toBe("scheduled");
+    expect(rconExec).not.toHaveBeenCalled();
+    expect(devProcesses.getRuntimeLogSnapshot(profile.id)).toEqual([]);
+
+    const manualRecords = await devService.createManualBackup(profile.id, ["world"]);
+    expect(manualRecords).toHaveLength(1);
+    expect(manualRecords[0]?.type).toBe("manual");
+    expect(rconExec).toHaveBeenCalledTimes(1);
     expect(rconExec).toHaveBeenCalledWith("127.0.0.1", profile.rconPort, profile.adminPassword, "SaveWorld");
+    expect(
+      devProcesses
+        .getRuntimeLogSnapshot(profile.id)
+        .some((line) => line.includes("[dev] SaveWorld sent (origin: manual backup)")),
+    ).toBe(true);
+  });
+
+  it("does not send SaveWorld on player connect/disconnect while the server is running (#754)", async () => {
+    const devProcesses = new ProcessManager({ devMode: true });
+    vi.spyOn(devProcesses, "isActive").mockReturnValue(true);
+    vi.spyOn(devProcesses, "applyRuntimePorts").mockImplementation((p: ServerProfile) => p);
+    const devService = new BackupService(servers, repo, devProcesses, settings, join(installDir, "_root"));
+
+    const connect = await devService.createPlayerSessionBackup(profile.id, "connect", "76561198000000000", "Alice");
+    const disconnect = await devService.createPlayerSessionBackup(
+      profile.id,
+      "disconnect",
+      "76561198000000000",
+      "Alice",
+    );
+
+    expect(connect?.kind).toBe("players");
+    expect(disconnect?.kind).toBe("players");
+    expect(rconExec).not.toHaveBeenCalled();
+    expect(devProcesses.getRuntimeLogSnapshot(profile.id)).toEqual([]);
+  });
+
+  it("does not log SaveWorld origin in packaged builds for manual backups (#753)", async () => {
+    const packagedProcesses = new ProcessManager({ devMode: false });
+    vi.spyOn(packagedProcesses, "isActive").mockReturnValue(true);
+    vi.spyOn(packagedProcesses, "applyRuntimePorts").mockImplementation((p: ServerProfile) => p);
+    const packagedService = new BackupService(servers, repo, packagedProcesses, settings, join(installDir, "_root"));
+
+    await packagedService.createManualBackup(profile.id, ["world"]);
+    expect(rconExec).toHaveBeenCalledTimes(1);
+    expect(packagedProcesses.getRuntimeLogSnapshot(profile.id)).toEqual([]);
   });
 
   it("does not match other player profiles that share an id prefix", async () => {

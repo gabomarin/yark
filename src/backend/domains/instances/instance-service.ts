@@ -24,7 +24,7 @@ import type { ServerRepository } from "../../infra/db/server-repository";
 import type { OperatorClosedExit, ProcessManager, UnexpectedManagedExit } from "../../infra/process/process-manager";
 import type { RconSessionManager } from "../../infra/rcon/rcon-session-manager";
 import { mapIdentityStartBlockers } from "@shared/asa/map-identity";
-import { findPortConflicts, validateProfileInput } from "./validation";
+import { findPortConflicts, formatProfileValidationIssues, validateProfileInput } from "./validation";
 import { checkClusterCompliance } from "../cluster/compliance";
 import type { ListedPlayer } from "../backups/list-players";
 import type { BanListEntry } from "./ban-list";
@@ -44,7 +44,7 @@ import { assertHostPortsAvailable } from "../../infra/process/host-port-probe";
 import { recordOperatorClosedExit, recordUnexpectedProcessExit } from "./instance-process-exit";
 import { applySessionPortsToProfile, validateSessionPorts } from "./instance-profile";
 import { InstanceCreate } from "./instance-create";
-import { InstanceRcon } from "./instance-rcon";
+import { InstanceRcon, type ExecRconOptions } from "./instance-rcon";
 import { InstanceClone, type CloneParams } from "./instance-clone";
 import { InstanceStop, type StopServerOptions } from "./instance-stop";
 import { ENRICHED_INSTALL_INSPECT, InstanceFleetInstall } from "./instance-fleet-install";
@@ -422,7 +422,7 @@ export class InstanceService extends EventEmitter {
     }
     return this.locks.withLock(id, "restart", async () => {
       await this.stops.withCriticalJob(id, async () => {
-        const outcome = await this.stops.enqueue(id, false);
+        const outcome = await this.stops.enqueue(id, false, "user", "restart");
         if (outcome === "killed") {
           throw new Error("Restart aborted: SaveWorld failed and the process was force-killed");
         }
@@ -527,7 +527,7 @@ export class InstanceService extends EventEmitter {
 
       const issues = validateProfileInput(profile);
       if (issues.length > 0) {
-        throw new Error(issues.map((issue) => `${issue.field}: ${issue.message}`).join(" | "));
+        throw new Error(formatProfileValidationIssues(issues));
       }
 
       // Refresh install health for UI, but do not block Enable — Start/spawn
@@ -695,7 +695,7 @@ export class InstanceService extends EventEmitter {
    * Sends an RCON command through the persistent session.
    * When `recordEvent` is false (polling / stop / backups), skips the audit event.
    */
-  async execRcon(id: string, command: string, options?: { recordEvent?: boolean }): Promise<string> {
+  async execRcon(id: string, command: string, options?: ExecRconOptions): Promise<string> {
     return this.rcon.exec(id, command, options);
   }
 

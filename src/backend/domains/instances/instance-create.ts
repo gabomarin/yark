@@ -7,7 +7,7 @@ import {
 } from "@shared/server/server-install-path";
 import { normalizeDisabledMods, normalizePassiveMods } from "@shared/server/server-profile";
 import type { ServerRepository } from "../../infra/db/server-repository";
-import { findPortConflicts, validateProfileInput } from "./validation";
+import { findPortConflicts, formatProfileValidationIssues, validateProfileInput } from "./validation";
 import { assertInstallDirVacantForCreate, installDirKey } from "./install-dir-safety";
 import { assertImportHealthAllowed, assertNotInsideAsaInstall } from "./import-existing-install";
 import { inspectServerInstallationAsync } from "./server-installation";
@@ -112,7 +112,7 @@ export class InstanceCreate {
   assertValidInput(input: ServerProfileInput, options?: { create?: boolean }): void {
     const issues = validateProfileInput(input, options);
     if (issues.length > 0) {
-      throw new Error(issues.map((i) => `${i.field}: ${i.message}`).join(" | "));
+      throw new Error(formatProfileValidationIssues(issues));
     }
   }
 
