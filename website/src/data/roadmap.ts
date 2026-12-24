@@ -57,10 +57,19 @@ export type RoadmapItem = {
  *
  * Still omitted here (tracked in-repo): E2E/real-host validation (#12), Authenticode (#142),
  * incomplete-import opt-in (#283) is shipped with Import - not listed as future work.
+ * Hosted Resources follow-ups (#612) are tracked on GitHub, not listed here.
  */
 export const roadmapItems: RoadmapItem[] = [
   {
-    tag: "building",
-    text: "Hosted Resources (experimental): more ASA URL consumers, clearer diagnostics, and operator polish on the loopback host",
+    tag: "planned",
+    text: "Players page: everyone who has joined your servers, with search, first and last seen, and your own notes",
+  },
+  {
+    tag: "planned",
+    text: "Upcoming maintenance on Overview: the next restarts, updates, and wipes across all servers at a glance",
+  },
+  {
+    tag: "planned",
+    text: "Discord chat bridge: read and send in-game chat from Discord",
   },
 ];
