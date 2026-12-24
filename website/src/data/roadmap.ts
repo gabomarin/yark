@@ -70,6 +70,6 @@ export const roadmapItems: RoadmapItem[] = [
   },
   {
     tag: "planned",
-    text: "Discord chat bridge: read and send in-game chat from Discord",
+    text: "Discord server controls: check status and players, then start, stop, restart, save, or update a server from a private Discord channel, limited to the roles you choose",
   },
 ];
