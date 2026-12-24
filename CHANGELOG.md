@@ -9,6 +9,8 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ## [Unreleased]
 
+## [0.29.3] - 2026-12-23
+
 ### Changed
 
 - Scheduled world backups copy the world already saved on disk without sending RCON `SaveWorld`, avoiding an extra full world save hitch on every schedule cycle (#753).
