@@ -7,11 +7,13 @@ YARK is not a cloud host, a game client, or an official Studio Wildcard product.
 Features operators mention most:
 
 - Hosted Resources (experimental): YARK serves an admin list (AdminListURL), ban list, or dynamic config on a local-only URL, so there is no need to keep those files on a Gist, Pastebin, or web server. Admins can be added or removed from the RCON Admins tab.
-- Safe updates: world backup before every update, a restart that waits for ASA to be ready, and an automatic restore of that world backup if the update fails. The server files themselves are not rolled back to the previous build.
-- Save-aware Stop: waits for the world file to finish saving before closing ASA.
+- Configuration wizard: start from a server profile, tune pacing, breeding, world, and quality-of-life settings, and review every change before it is applied.
+- CurseForge integration without an API key: browse mods and manage Project IDs, load order, and map-mod links from the desktop app.
+- Map search: find official maps and CurseForge map mods in one searchable picker and assign them to a server.
 - Visual INI editor with searchable settings, descriptions, pinned settings, and a single-player rates preview.
 - Copy configuration between servers, cluster INI templates, and Import install for existing ASA folders.
 - Maintenance: scheduled restarts with in-game chat warnings, optional wild dino wipe, and opt-in auto-update.
+- Safe updates: world backup before every update, a restart that waits for ASA to be ready, and an automatic restore of that world backup if the update fails. The server files themselves are not rolled back to the previous build.
 
 ## Docs
 

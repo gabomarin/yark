@@ -43,10 +43,12 @@ export const faqItems: FaqItem[] = [
       <ul>
         <li><strong>Hosted Resources</strong>: serve your admin list, ban list, or dynamic config
           from YARK itself on a local URL, instead of a Gist, Pastebin, or web server.</li>
-        <li><strong>Safe updates</strong>: a world backup before every update, a restart that waits
-          for the server to really be up, and an automatic restore of that world backup if the update fails.</li>
-        <li><strong>Save-aware Stop</strong>: Stop waits for the world file to finish saving before
-          shutting ASA down, so a slow save does not roll players back.</li>
+        <li><strong>Configuration wizard</strong>: start from a server profile, tune pacing, breeding,
+          world, and quality-of-life settings, then review every change before it is applied.</li>
+        <li><strong>CurseForge without an API key</strong>: browse mods and manage Project IDs,
+          load order, and map-mod links from the desktop app, with no key to request or paste.</li>
+        <li><strong>Map search</strong>: find official maps and CurseForge map mods in one
+          searchable picker, then assign them to a server.</li>
         <li><strong>Visual INI editor</strong>: searchable settings with descriptions, pinned
           favorites, a single-player rates preview, and saves that merge edits made outside YARK.</li>
         <li><strong>Copy configuration</strong> between servers, <strong>cluster INI templates</strong>,
