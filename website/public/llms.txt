@@ -13,7 +13,7 @@ Features operators mention most:
 - Visual INI editor with searchable settings, descriptions, pinned settings, and a single-player rates preview.
 - Copy configuration between servers, cluster INI templates, and Import install for existing ASA folders.
 - Maintenance: scheduled restarts with in-game chat warnings, optional wild dino wipe, and opt-in auto-update.
-- Safe updates: world backup before every update, a restart that waits for ASA to be ready, and an automatic restore of that world backup if the update fails. The server files themselves are not rolled back to the previous build.
+- Safe updates: world backup before every update, a restart that waits up to 5 minutes for ASA to reach running (a slower boot is reported as a warning, not a failure), and an automatic restore of that world backup if the update itself fails. The server files themselves are not rolled back to the previous build.
 
 ## Docs
 

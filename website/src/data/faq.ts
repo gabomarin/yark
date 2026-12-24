@@ -64,8 +64,8 @@ export const faqItems: FaqItem[] = [
         ASA reads admins from <code>AdminListURL</code>, which normally means keeping a text file
         on a Gist, Pastebin, or web server — and if that host goes down or changes the link, your
         admins lose access. With <strong>Hosted Resources</strong>, YARK serves the list itself on a
-        local-only URL (<code>http://127.0.0.1:&lt;port&gt;/…</code>) that only your ASA server reads.
-        You edit it from YARK, every save keeps a revision you can restore, and on the RCON
+        local-only URL (<code>http://127.0.0.1:&lt;port&gt;/…</code>) intended for an ASA server
+        running on the same PC. You edit it from YARK, every save keeps a revision you can restore, and on the RCON
         <strong>Admins</strong> tab you can add or remove admins directly. The same works for ban
         lists and dynamic config. Hosted Resources is experimental and off by default; YARK has to be
         open (close-to-tray is fine) for the URL to answer. See
@@ -76,10 +76,11 @@ export const faqItems: FaqItem[] = [
     question: "Will updating or stopping the server lose world progress?",
     answerHtml: `
       <p>
-        YARK is built to avoid it. Safe update takes a world backup first, waits up to 5 minutes for
-        ASA to come back up, and restores that backup if the update fails. The restore covers the
-        world, profiles, and tribes — it does not roll the ASA server files back to the previous
-        build. Stop sends
+        YARK is built to avoid it. Safe update takes a world backup first and waits up to 5 minutes
+        for ASA to reach running after the update; a server that is still starting after that is
+        reported with a warning, not treated as a failed update. If the update itself fails, YARK
+        restores that backup. The restore covers the world, profiles, and tribes — it does not roll
+        the ASA server files back to the previous build. Stop sends
         <code>SaveWorld</code> and waits for the world file to finish writing before closing ASA.
         Scheduled backups and player join/leave snapshots run alongside. Still, take a backup before
         wipes or big changes.
