@@ -209,6 +209,10 @@ export function ClusterDetailPanel(props: Props): ReactElement {
               <Title order={3} size="h4">
                 {props.report.clusterId}
               </Title>
+              <Text size="xs" c="dimmed" maw={520}>
+                Each server keeps its own Cluster ID. Editing Game.ini or GameUserSettings.ini does not move it to
+                another cluster.
+              </Text>
               <Text size="xs" c="dimmed">
                 Checked {formatCheckedAt(props.report.checkedAt)}
               </Text>

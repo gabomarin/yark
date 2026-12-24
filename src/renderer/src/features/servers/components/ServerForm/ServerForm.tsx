@@ -71,15 +71,14 @@ export function ServerForm(props: Props): ReactElement {
       serverPassword={state.serverPassword}
       adminPassword={state.adminPassword}
       clusterId={state.clusterId}
-      clusterDir={state.clusterDir}
       nameFolderError={form.nameFolderError}
       resolvedInstallPreview={form.resolvedInstallPreview}
       servers={props.servers ?? []}
       knownClusters={form.knownClusters}
+      membershipWarnings={form.membershipWarnings}
       mapMods={form.mapMods}
       mapFieldKey={form.mapFieldKey}
       browsingInstallDir={form.browsingField === "installDir"}
-      browsingClusterDir={form.browsingField === "clusterDir"}
       excludeServerId={isCreate ? undefined : props.initial?.id}
       showStartup={!isCreate}
       autoStart={state.autoStart}
@@ -110,9 +109,6 @@ export function ServerForm(props: Props): ReactElement {
       onAdminPasswordChange={setField("adminPassword")}
       onSelectCreateCluster={form.selectCreateCluster}
       onOpenClusters={props.onOpenClusters}
-      onBrowseClusterDir={() => void form.browseDirectory("clusterDir")}
-      onClusterIdChange={setField("clusterId")}
-      onClusterDirChange={setField("clusterDir")}
       onAutoStartChange={(autoStart) => setState((previous) => ({ ...previous, autoStart }))}
     />
   );
