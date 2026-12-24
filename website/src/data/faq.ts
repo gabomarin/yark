@@ -44,7 +44,7 @@ export const faqItems: FaqItem[] = [
         <li><strong>Hosted Resources</strong>: serve your admin list, ban list, or dynamic config
           from YARK itself on a local URL, instead of a Gist, Pastebin, or web server.</li>
         <li><strong>Safe updates</strong>: a world backup before every update, a restart that waits
-          for the server to really be up, and an automatic rollback if the update breaks it.</li>
+          for the server to really be up, and an automatic restore of that world backup if the update fails.</li>
         <li><strong>Save-aware Stop</strong>: Stop waits for the world file to finish saving before
           shutting ASA down, so a slow save does not roll players back.</li>
         <li><strong>Visual INI editor</strong>: searchable settings with descriptions, pinned
@@ -75,7 +75,9 @@ export const faqItems: FaqItem[] = [
     answerHtml: `
       <p>
         YARK is built to avoid it. Safe update takes a world backup first, waits up to 5 minutes for
-        ASA to come back up, and rolls back to the backup if the update fails. Stop sends
+        ASA to come back up, and restores that backup if the update fails. The restore covers the
+        world, profiles, and tribes — it does not roll the ASA server files back to the previous
+        build. Stop sends
         <code>SaveWorld</code> and waits for the world file to finish writing before closing ASA.
         Scheduled backups and player join/leave snapshots run alongside. Still, take a backup before
         wipes or big changes.
