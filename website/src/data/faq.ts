@@ -92,7 +92,7 @@ export const faqItems: FaqItem[] = [
         It runs real servers today, including the author's own. It is still a <strong>0.x beta</strong>
         under active development: new releases usually ship every week or two, every fix is listed
         in the <a href="${import.meta.env.BASE_URL}changelog/">changelog</a>, and screens can change
-        between versions. Keep backups, and try wipe or auto-update on a test profile first.
+        between versions.
       </p>`,
   },
   {
