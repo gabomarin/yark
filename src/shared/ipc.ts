@@ -68,6 +68,7 @@ import type { UiDensity } from "./settings/ui-density";
 import type { AppearanceSettings } from "./settings/appearance";
 import type { DesktopShellPreferences } from "./settings/desktop-shell";
 import type { DiscordWebhookPreferences } from "./settings/discord-webhook";
+import type { DiscordBotPreferences, DiscordBotSnapshot, DiscordBotStatus } from "./settings/discord-bot";
 import type { HostedResourceFormat, HostedResourceKind } from "./settings/hosted-resources";
 
 type PickPathKind = "directory" | "file" | "save";
@@ -177,6 +178,9 @@ export const IPC = {
   appGetDiscordWebhook: "app:get-discord-webhook",
   appSetDiscordWebhook: "app:set-discord-webhook",
   appTestDiscordWebhook: "app:test-discord-webhook",
+  appGetDiscordBot: "app:get-discord-bot",
+  appSetDiscordBot: "app:set-discord-bot",
+  appTestDiscordBot: "app:test-discord-bot",
   appGetUpdateStatus: "app:get-update-status",
   appCheckForUpdate: "app:check-for-update",
   appDownloadUpdate: "app:download-update",
@@ -622,6 +626,9 @@ export interface RendererApi {
   getDiscordWebhook(): Promise<IpcResult<DiscordWebhookPreferences>>;
   setDiscordWebhook(preferences: DiscordWebhookPreferences): Promise<IpcResult<DiscordWebhookPreferences>>;
   testDiscordWebhook(webhookUrl: string, description?: string): Promise<IpcResult<void>>;
+  getDiscordBot(): Promise<IpcResult<DiscordBotSnapshot>>;
+  setDiscordBot(preferences: DiscordBotPreferences): Promise<IpcResult<DiscordBotSnapshot>>;
+  testDiscordBot(preferences: DiscordBotPreferences): Promise<IpcResult<DiscordBotStatus>>;
   getAppUpdateStatus(): Promise<IpcResult<AppUpdateStatus>>;
   checkForAppUpdate(): Promise<IpcResult<AppUpdateStatus>>;
   downloadAppUpdate(): Promise<IpcResult<AppUpdateStatus>>;

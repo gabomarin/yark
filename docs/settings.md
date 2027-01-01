@@ -28,7 +28,7 @@ the Server tab / workspace.
 | Profiles (console, base folder)                                              | `…/components/SettingsServersSection.tsx`                                                                                                                                                                                                   |
 | Auto-start summary                                                           | `…/components/SettingsAutoStartSection.tsx`                                                                                                                                                                                                 |
 | SteamCMD                                                                     | `…/components/SettingsSteamCmdSection.tsx`                                                                                                                                                                                                  |
-| Discord webhooks                                                             | `…/components/SettingsDiscordSection.tsx`                                                                                                                                                                                                   |
+| Discord webhooks + bot foundation                                            | `…/components/SettingsDiscordSection.tsx`, `…/components/SettingsDiscordBotSection.tsx`                                                                                                                                                     |
 | Log retention                                                                | `…/components/SettingsLogRetentionSection.tsx`                                                                                                                                                                                              |
 | About (YARK updates, app data folders, community links, third-party notices) | `…/components/SettingsYarkUpdateSection.tsx`, `…/components/SettingsAppDataSection.tsx`, `…/components/SettingsAboutCommunitySection.tsx`, `…/components/SettingsAboutLegalSection.tsx`                                                     |
 | Density / appearance / console-on-start load/migrate                         | `…/settingsModel.ts`                                                                                                                                                                                                                        |
@@ -52,7 +52,7 @@ the Server tab / workspace.
 | Close-to-tray, tray toast, Start with Windows                                            | Per-server `autoStart` toggle (Server tab → Startup)                                                                                                                                                 |
 | UI density (compact / comfortable) + Appearance (`themeFamily` + `scheme`)               | Three families ship in `shared/theme/themes.ts`: **fluent** (default), **plasma-breeze**, and **glassy**, each with **dark** / **light** — six registry payloads; density scales whichever is active |
 | SteamCMD path + shared caches                                                            | Live progress: **Downloads** page + footer teaser + Logs → Updates                                                                                                                                   |
-| Discord webhook + event filters                                                          | One-way notifications only; Discord cannot control YARK                                                                                                                                              |
+| Discord webhook + event filters, optional bot foundation                                 | Webhook alerts stay one-way. The bot can connect, but slash commands are not live yet (#770)                                                                                                         |
 | Default create base folder (`localStorage`)                                              | Profile `installDir` (absolute, per server)                                                                                                                                                          |
 | App data folder shortcuts                                                                | Backup disk-alert thresholds (Backups page modal)                                                                                                                                                    |
 | Opted-in auto-start **summary**                                                          | Quit-with-servers Stop/Cancel dialog (hardcoded in main; not a Setting)                                                                                                                              |
@@ -98,9 +98,9 @@ Family, scheme, the Glassy background image, panels and density are independent:
 | Default base folder          | `localStorage` `settings.defaultServerBaseFolder` | unset   | Prefills create-server base path only                                                                                                                                                                                                     |
 | Server auto-start summary    | Profile `autoStart`                               | off     | Lists opted-in servers; edit on the Server tab                                                                                                                                                                                            |
 
-### Discord (#241)
+### Discord (#241, #770)
 
-Discord integration is optional and webhook-only. The master switch defaults off;
+Discord webhook alerts are optional. The master switch defaults off;
 seven event filters are available, with six defaulting on and **Closed by user**
 defaulting off. The webhook URL is stored in local SQLite under
 `discord.webhook.v1`, displayed as a password field, never included in YARK logs or
@@ -118,10 +118,20 @@ message. **Send test** posts a notification using the focused field's template
 (or the built-in copy when the field is empty). `{detail}` is only substituted
 on SteamCMD events; on other events the token is dropped from the rendered
 message and the matching field flags it as invalid when entered. Delivery runs only
-while YARK is running; the integration provides no bot and no remote commands.
+while YARK is running. Webhook delivery remains outbound-only.
 
-IPC: `app:get-discord-webhook`, `app:set-discord-webhook`, and
-`app:test-discord-webhook`.
+**Server controls** (foundation, #770) are a separate opt-in. The operator pastes
+their own bot token, server ID, private channel ID, and allowed role IDs. The
+bot defaults off. YARK connects with `discord.js` in the main process, checks
+that the bot is in the guild, that the channel belongs to that guild, and that
+`@everyone` cannot View Channel. Slash commands are ignored until a later slice.
+The bot token is stored under `discord.bot.v1`, shown as a password field, and
+redacted from IPC errors. Gateway stays up while YARK is running, including
+close-to-tray, and disconnects on disable or quit.
+
+IPC: `app:get-discord-webhook`, `app:set-discord-webhook`,
+`app:test-discord-webhook`, `app:get-discord-bot`, `app:set-discord-bot`, and
+`app:test-discord-bot`.
 
 IPC for shell / density / console:
 

@@ -19,6 +19,22 @@ const preferences = {
   customMessages: {},
 };
 
+const botSnapshot = {
+  preferences: { enabled: false, token: "", guildId: "", channelId: "", roleIds: [] as string[] },
+  status: { state: "offline" as const, error: null, botTag: null },
+};
+
+function botApi() {
+  return {
+    getDiscordBot: vi.fn().mockResolvedValue({ ok: true, data: botSnapshot }),
+    setDiscordBot: vi.fn().mockResolvedValue({ ok: true, data: botSnapshot }),
+    testDiscordBot: vi.fn().mockResolvedValue({
+      ok: true,
+      data: { state: "ready", error: null, botTag: "YARK#0001" },
+    }),
+  };
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SettingsDiscordSection", () => {
@@ -27,6 +43,7 @@ describe("SettingsDiscordSection", () => {
       getDiscordWebhook: vi.fn().mockResolvedValue({ ok: true, data: preferences }),
       setDiscordWebhook: vi.fn((next) => Promise.resolve({ ok: true, data: next })),
       testDiscordWebhook: vi.fn(),
+      ...botApi(),
     };
     vi.stubGlobal("api", api);
     const user = userEvent.setup();
@@ -54,6 +71,7 @@ describe("SettingsDiscordSection", () => {
         data: { ...preferences, enabled: true, webhookUrl: "https://discord.com/api/webhooks/123/token" },
       }),
       testDiscordWebhook: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
+      ...botApi(),
     };
     vi.stubGlobal("api", api);
     const user = userEvent.setup();
@@ -82,6 +100,7 @@ describe("SettingsDiscordSection", () => {
         data: { ...preferences, enabled: true, customMessages: { serverCrashed: "The {server} world is down" } },
       }),
       testDiscordWebhook: vi.fn(),
+      ...botApi(),
     };
     vi.stubGlobal("api", api);
     const user = userEvent.setup();
@@ -110,6 +129,7 @@ describe("SettingsDiscordSection", () => {
       getDiscordWebhook: vi.fn().mockResolvedValue({ ok: true, data: { ...preferences, enabled: true } }),
       setDiscordWebhook: vi.fn().mockResolvedValue({ ok: true, data: { ...preferences, enabled: true } }),
       testDiscordWebhook: vi.fn(),
+      ...botApi(),
     };
     vi.stubGlobal("api", api);
     const user = userEvent.setup();
@@ -157,6 +177,7 @@ describe("SettingsDiscordSection", () => {
         },
       }),
       testDiscordWebhook: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
+      ...botApi(),
     };
     vi.stubGlobal("api", api);
     const user = userEvent.setup();

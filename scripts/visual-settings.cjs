@@ -127,6 +127,11 @@ async function run() {
       assert.ok(eventColumns, `${size.name}: Discord event groups missing`);
       assert.equal(eventColumns.sameRow, true, `${size.name}: Discord groups are not in one row`);
       assert.equal(eventColumns.steamCmdRightOfServer, true, `${size.name}: SteamCMD jobs are not in the right column`);
+      const botControls = page.locator("[data-discord-bot-controls]");
+      await botControls.scrollIntoViewIfNeeded();
+      await botControls.waitFor({ timeout: 5000 });
+      await page.getByRole("switch", { name: "Discord server controls" }).waitFor({ timeout: 5000 });
+      assert.equal(await botControls.count(), 1, `${size.name}: Discord server controls missing`);
       await shot(page, outDir, `settings-discord-${size.name}`);
 
       const discordMaster = page.getByRole("switch", { name: "Discord alerts" });

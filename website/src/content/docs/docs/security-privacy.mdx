@@ -28,7 +28,7 @@ that Windows-account boundary.
 | GitHub | Manual installer download, and in-app **YARK updates** check/download from Releases |
 | Operator-chosen AdminListURL | RCON **Admins** Validate / Apply fetches your remote http(s) whitelist URL from the main process (desktop trust boundary; not a YARK cloud hop) |
 | Local loopback HTTP host (experimental, off by default) | Serves only the text/INI/JSON resources you publish, to `127.0.0.1` only, so ASA can fetch them; never LAN/WAN, and URLs stop working when YARK exits |
-| Discord (optional) | Outbound server lifecycle and SteamCMD event notifications through the webhook URL you provide |
+| Discord (optional) | Outbound webhook notifications, plus an optional bot Gateway connection for later server controls. The bot does not accept commands yet |
 | ipify.org (on server start; when opening **Share connection details** with no address; or on manual refresh) | Detects your public IPv4 for the workspace; only your public IP is sent, and no profile data is included |
 
 The desktop app does **not** embed a CurseForge API key. Lookups send Project IDs / search queries — not profiles, passwords, or install paths.
@@ -36,7 +36,7 @@ The desktop app does **not** embed a CurseForge API key. Lookups send Project ID
 ## Secrets hygiene
 
 <Aside type="danger">
-  Admin and RCON passwords, plus an optional Discord webhook token, live in YARK’s
+  Admin and RCON passwords, plus an optional Discord webhook URL and bot token, live in YARK’s
   local profile database. ASA credentials also live in INI files and backups. Treat install folders,
   backup ZIPs, screenshots, shared logs, exported configs, and GitHub issue
   attachments carefully. YARK omits password settings from diagnostic dumps; it
@@ -46,7 +46,7 @@ The desktop app does **not** embed a CurseForge API key. Lookups send Project ID
 - Prefer the site / Releases download buttons over random mirrors  
 - Compare the installer SHA-256 with the digest on the matching GitHub Release
 - Strip passwords before posting logs or INI snippets
-- Never share a Discord webhook URL; revoke it in Discord if exposed
+- Never share a Discord webhook URL or bot token; revoke them in Discord if exposed
 - Store backups only in locations trusted by the same Windows account boundary
 
 ## Verify the installer
@@ -69,7 +69,10 @@ be installed.
   rather than reprinting them.
 - Discord webhook URLs are accepted only on Discord's HTTPS webhook endpoint,
   omitted from logs and delivery errors, and used for outbound notifications only
-  while YARK is running. Messages disable mentions and expose no control commands.
+  while YARK is running. Messages disable mentions.
+- An optional Discord bot token is stored locally, omitted from logs and IPC
+  errors, and used only while YARK is running. This release connects the bot and
+  checks a private channel; it still exposes no control commands.
 - The experimental **Hosted Resources** host is off until you enable it, binds
   `127.0.0.1` only, serves just the published bodies of resources you enable (never
   arbitrary files), fails closed if the port is busy or owned by another process, and

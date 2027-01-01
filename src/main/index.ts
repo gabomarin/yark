@@ -45,6 +45,7 @@ import { buildLaunchArgs } from "../backend/domains/instances/launch-args";
 import { InstanceLockManager } from "../backend/orchestration/instance-lock-manager";
 import { AppUpdateService } from "./app-update-service";
 import { DiscordWebhookService } from "./discord-webhook-service";
+import { DiscordBotService } from "./discord-bot-service";
 import { attachDevToolsShortcuts, isDevToolsAllowed } from "./devtools";
 import { collectKnownSecrets } from "../shared/credential-redaction";
 import { registerIpcHandlers } from "./ipc-handlers";
@@ -399,12 +400,18 @@ if (isPrimaryInstance) {
     }
     const settings = new AppSettingsRepository(db);
     const discordWebhook = new DiscordWebhookService(settings);
+    const discordBot = new DiscordBotService(settings);
     if (splash !== null && !splash.isDestroyed()) {
       const aligned = splashPositionForStored(readStoredWindowState(settings));
       splash.setPosition(aligned.x, aligned.y);
     }
     const repo = new ServerRepository(db);
-    setIpcDiagnosticKnownSecrets(() => collectKnownSecrets(repo.list()));
+    setIpcDiagnosticKnownSecrets(() => {
+      const secrets = collectKnownSecrets(repo.list());
+      const botToken = discordBot.getPreferences().token.trim();
+      if (botToken.length >= 4) secrets.push(botToken);
+      return secrets;
+    });
     // ponytail: reads every managed INI on each diagnostics call; cache if the
     // fleet grows. Off by default, so this only runs when the operator asks.
     const hostedResources = new HostedResourcesService({
@@ -668,6 +675,7 @@ if (isPrimaryInstance) {
       processMetricsSampler,
       appUpdateService,
       discordWebhook,
+      discordBot,
       hostedResources,
       requestAppQuit,
     );
@@ -904,6 +912,7 @@ if (isPrimaryInstance) {
     attachMainWindowCloseHandler(mainWindow);
     ensureTray();
     appUpdateService.startQuietCheck();
+    void discordBot.startIfEnabled();
     if (pendingSecondInstanceReveal) {
       pendingSecondInstanceReveal = false;
       revealMainWindow();
@@ -1045,6 +1054,7 @@ if (isPrimaryInstance) {
       playerSessionWatcher.stop();
       processMetricsSampler.stop();
       void hostedResources.dispose();
+      void discordBot.dispose();
       if (trayRefreshTimer !== null) {
         clearTimeout(trayRefreshTimer);
         trayRefreshTimer = null;

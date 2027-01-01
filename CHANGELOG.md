@@ -12,6 +12,7 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 ### Added
 
 - **Copy configuration** can also copy crash recovery, the maintenance schedule, Ark Server API flags, and max players to stopped targets (#640).
+- Settings → Discord can connect an optional bot for later server controls; slash commands are not active yet (#770).
 
 ## [0.29.3] - 2026-12-23
 

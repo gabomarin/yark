@@ -75,8 +75,15 @@ events for the same server have a two-minute cooldown.
   SteamCMD events) `{detail}` placeholders; empty templates keep the built-in
   copy. Mentions stay disabled.
 - **Send test** posts a notification using the focused field's template.
-- Delivery runs only while YARK is running; there is no bot and no remote
-  command channel — Discord cannot control YARK.
+- Delivery runs only while YARK is running. Webhook alerts cannot control YARK.
+
+## Discord server controls
+
+Optional bot connection for later slash commands. Defaults off. Paste your own
+bot token, server ID, private channel ID, and allowed role IDs. The channel must
+hide **View Channel** from `@everyone`. YARK must stay open, including in the
+tray. Slash commands are not active yet — connecting the bot does not start,
+stop, or query servers.
 
 ## YARK updates
 
