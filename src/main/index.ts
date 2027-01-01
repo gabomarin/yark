@@ -510,6 +510,10 @@ if (isPrimaryInstance) {
       locks,
       backupService,
       processManager,
+      crashRecoveryRepo,
+      crashRecoveryService,
+      maintenanceRepo,
+      maintenanceService,
     );
     const moveInstallService = new MoveInstallService(
       repo,

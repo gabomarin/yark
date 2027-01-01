@@ -17,9 +17,10 @@ without cloning identity, paths, ports, saves, or cluster membership.
 2. Choose one or more distinct stopped targets (disabled profiles are valid
    while stopped).
 3. Opt into categories (INI files, mods, raw launch args, backup policy,
+   crash recovery, maintenance schedule, Ark Server API flags, max players,
    passwords). Category checkboxes select all items in that category; GUS
    YARK-owned keys stay locked. Merge vs Replace have tooltips explaining
-   removals.
+   removals. The four #640 cards are off by default and have no Merge/Replace.
 4. Build a redacted preview per target (fingerprint). Confirm, then apply to
    each selected target.
 5. Review a target workspace when a single copy succeeded; YARK does **not**
@@ -27,8 +28,9 @@ without cloning identity, paths, ports, saves, or cluster membership.
 
 Source may be running. INI bytes come from `IniService.readServerIni` — the
 install files, or a queued `pending_server_ini` draft when one exists (#530) —
-not live ASA process memory. Profile fields (mods, launch args, passwords) still
-come from the SQLite profile.
+not live ASA process memory. Profile fields (mods, launch args, passwords, max players, AsaApi flags) still
+come from the SQLite profile. Crash recovery and maintenance come from their
+policy tables.
 
 ## Never copied
 
@@ -40,7 +42,7 @@ saves, logs, history.
 
 | Piece                                     | Location                                                  |
 | ----------------------------------------- | --------------------------------------------------------- |
-| Selection model                           | `src/shared/config-transfer.ts`                           |
+| Selection model                           | `src/shared/ini/config-transfer.ts`                       |
 | INI merge/replace compose                 | `src/backend/domains/config/ini-selection-compose.ts`     |
 | Preview / commit / fingerprint / rollback | `src/backend/domains/config/config-transfer-service.ts`   |
 | Owned-key reapply + secret redaction      | `ini-compose.ts`, `yark-owned-ini-keys.ts`                |
@@ -66,11 +68,13 @@ cluster templates (#40) and bulk apply (#90) can reuse the same engine.
    `clearPendingServerIni` so a partial selection cannot drop the other draft
    file (#530 / #545). Queue / flush semantics:
    [server-lifecycle.md](server-lifecycle.md) (INI read / save / sanitize).
-5. Profile fields (mods / Extra arguments + structured Launch options / passwords)
+5. Profile fields (mods / Extra arguments + structured Launch options / passwords / max players / AsaApi flags)
 6. Backup policy schedule/retention (target `backupDir` is preserved)
-7. Emit one auditable event
+7. Crash recovery knobs (`enabled`, `maxAttempts`, backoff, stability). Target `attempts` / `paused` / `lastFailureReason` stay.
+8. Maintenance policy fields (schedule, wipe/update flags, warning presets). Session runtime is not copied.
+9. Emit one auditable event
 
-On failure after the first write, restore profile/policy/INI from the snapshot.
+On failure after the first write, restore profile, backup policy, crash recovery, maintenance policy, and INI from the snapshot. `.yark-pre-copy/profile-policy.json` stores those four records plus the profile.
 The source is never mutated.
 
 ## UI
@@ -97,5 +101,7 @@ once per selected target.
 - `tests/unit/ini-selection-compose.test.ts` — merge/replace + owned-key skip
 - `tests/unit/ini-ui-category-tree.test.ts` — describe tree matches editor categories
 - `tests/unit/copy-configuration-model.test.ts` — category/key selection helpers
+- `tests/unit/config-transfer-selection.test.ts` — new category defaults, assert, exclusive-join tokens
+- `tests/unit/config-transfer-support.test.ts` — max players / AsaApi copy, exclusive-join compose, crash snapshot
 - `npm run e2e:copy-configuration` — isolated Electron flow (source settings →
   two targets)

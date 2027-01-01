@@ -212,7 +212,8 @@ export const faqItems: FaqItem[] = [
       <p>
         Yes. Use <strong>Copy configuration</strong> from a server card or workspace Quick actions.
         Select stopped targets and the categories to copy (INI, mods, launch args, backup policy,
-        optional passwords). Identity, ports, cluster, and world saves are never copied.
+        crash recovery, maintenance schedule, Ark Server API flags, max players, optional passwords).
+        Identity, ports, cluster, and world saves are never copied.
         See the <a href="${import.meta.env.BASE_URL}docs/copy-configuration/">Copy configuration</a> guide.
       </p>`,
   },

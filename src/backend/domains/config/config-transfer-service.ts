@@ -1,10 +1,8 @@
-import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   assertConfigTransferSelection,
-  composeModLists,
-  composeStringList,
+  CONFIG_TRANSFER_EXCLUSIVE_JOIN_WARNING,
   configTransferSelectionHasWork,
   type ConfigTransferSelection,
 } from "@shared/ini/config-transfer";
@@ -13,21 +11,44 @@ import type {
   ConfigTransferCommitResult,
   ConfigTransferDescribeResult,
   ConfigTransferPreview,
-  ConfigTransferProfileDiff,
+  CrashRecoveryPolicy,
+  MaintenancePolicy,
   ServerIniPayload,
   ServerProfile,
   ServerStatus,
 } from "@shared/types";
 import type { InstanceLockManager } from "../../orchestration/instance-lock-manager";
 import type { ServerRepository } from "../../infra/db/server-repository";
+import type { CrashRecoveryRepository } from "../../infra/db/crash-recovery-repository";
+import type { MaintenanceRepository } from "../../infra/db/maintenance-repository";
 import type { BackupService } from "../backups/backup-service";
+import type { CrashRecoveryService } from "../crash-recovery/crash-recovery-service";
 import type { InstanceService } from "../instances/instance-service";
+import type { MaintenanceService } from "../maintenance/maintenance-service";
+import { asaApiStartFilesReady } from "../asa-api/asa-api-inject";
 import { finalizeClusterIniApplyPreview } from "./ini-compose";
 import { buildIniPreview } from "./ini-preview";
 import type { IniService } from "./ini-service";
 import { composeIniPayloadFromSelection, profileToIniIdentity } from "./ini-selection-compose";
 import { listIniUiCategoryTree } from "@shared/ini/ini-ui-category-tree";
 import { buildStructuredLaunchArgList } from "@shared/asa/structured-launch-options";
+import {
+  backupPolicyWriteFromSnapshot,
+  buildConfigTransferProfileDiff,
+  buildTransferredProfileInput,
+  composedLaunchEnablesExclusiveJoin,
+  crashRecoveryFingerprint,
+  crashRecoverySnapshot,
+  hashParts,
+  maintenanceFingerprint,
+  maintenanceSnapshot,
+  maintenanceWriteFromPolicy,
+  maintenanceWriteFromSnapshot,
+  policyFingerprint,
+  profileInputFromSnapshot,
+  profileNeedsTransferWrite,
+  profileTransferFingerprint,
+} from "./config-transfer-support";
 
 export interface ServerRuntimeStatusReader {
   getStatus(serverId: string): { status: ServerStatus };
@@ -37,37 +58,6 @@ function assertStopped(status: ServerStatus, serverName: string): void {
   if (status !== "stopped") {
     throw new Error(`Server “${serverName}” must be stopped before configuration copy (status: ${status})`);
   }
-}
-
-function policyFingerprint(policy: BackupPolicy): string {
-  return JSON.stringify({
-    enabled: policy.enabled,
-    intervalMinutes: policy.intervalMinutes,
-    retainCountWorld: policy.retainCountWorld,
-    retainCountPlayers: policy.retainCountPlayers,
-    retainCountIni: policy.retainCountIni,
-    backupDir: policy.backupDir,
-    protectNewManualWorld: policy.protectNewManualWorld,
-    protectNewManualIni: policy.protectNewManualIni,
-  });
-}
-
-function profileTransferFingerprint(profile: ServerProfile): string {
-  // Do not include password plaintext — profile.updatedAt already changes on
-  // password edits, and CodeQL treats password→sha256 as insecure storage.
-  return JSON.stringify({
-    updatedAt: profile.updatedAt,
-    mods: profile.mods,
-    disabledMods: profile.disabledMods ?? [],
-    passiveMods: profile.passiveMods ?? [],
-    extraArgs: profile.extraArgs,
-    structuredLaunchArgs: profile.structuredLaunchArgs ?? {},
-    modMetadataCache: profile.modMetadataCache ?? {},
-  });
-}
-
-function hashParts(parts: string[]): string {
-  return createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 24);
 }
 
 /**
@@ -82,11 +72,17 @@ export class ConfigTransferService {
     private readonly locks: InstanceLockManager,
     private readonly backups: BackupService,
     private readonly runtime: ServerRuntimeStatusReader,
+    private readonly crashRecoveryRepo: CrashRecoveryRepository,
+    private readonly crashRecovery: CrashRecoveryService,
+    private readonly maintenanceRepo: MaintenanceRepository,
+    private readonly maintenance: MaintenanceService,
   ) {}
 
   async describeSource(sourceId: string): Promise<ConfigTransferDescribeResult> {
     const source = this.requireServer(sourceId);
     const snapshot = await this.ini.readServerIni(sourceId);
+    const crash = this.readCrashPolicy(sourceId);
+    const maintenance = this.readMaintenancePolicy(sourceId);
     return {
       sourceId,
       sourceName: source.name,
@@ -102,6 +98,11 @@ export class ConfigTransferService {
       hasPasswords: Boolean(
         (source.adminPassword?.trim().length ?? 0) > 0 || (source.serverPassword?.trim().length ?? 0) > 0,
       ),
+      maxPlayers: source.maxPlayers,
+      useAsaApi: source.useAsaApi === true,
+      useAsaApiLoader: source.useAsaApiLoader === true,
+      crashRecovery: crashRecoverySnapshot(crash),
+      maintenanceSchedule: maintenanceSnapshot(maintenance),
     };
   }
 
@@ -118,25 +119,10 @@ export class ConfigTransferService {
     const target = this.requireServer(targetId);
     assertStopped(this.runtime.getStatus(targetId).status, target.name);
 
-    const sourceIni = await this.ini.readServerIni(sourceId);
-    const targetIni = await this.ini.readServerIni(targetId);
-    const targetPolicy = this.backups.getPolicy(targetId);
-    const sourcePolicy = this.backups.getPolicy(sourceId);
-
-    const composed = this.composePayload(source, target, sourceIni.payload, targetIni.payload, selection);
-
-    const iniPreview = finalizeClusterIniApplyPreview(buildIniPreview(targetIni.payload, composed.ini));
-
-    const profileDiff = this.buildProfileDiff(source, target, selection, sourcePolicy, targetPolicy);
-    const fingerprint = this.buildFingerprint(
-      source,
-      target,
-      sourceIni.payload,
-      targetIni.payload,
-      sourcePolicy,
-      targetPolicy,
-      selection,
-    );
+    const ctx = await this.loadTransferContext(sourceId, targetId);
+    const composed = this.composePayload(source, target, ctx.sourceIni.payload, ctx.targetIni.payload, selection);
+    const iniPreview = finalizeClusterIniApplyPreview(buildIniPreview(ctx.targetIni.payload, composed.ini));
+    const fingerprint = this.buildFingerprint(source, target, selection, ctx);
 
     return {
       sourceId,
@@ -148,8 +134,8 @@ export class ConfigTransferService {
       fingerprint,
       selection,
       iniPreview,
-      profileDiff,
-      warnings: this.buildWarnings(source, selection),
+      profileDiff: this.buildProfileDiff(source, target, selection, ctx),
+      warnings: await this.buildWarnings(source, target, selection),
     };
   }
 
@@ -176,112 +162,64 @@ export class ConfigTransferService {
       const target = this.requireServer(targetId);
       assertStopped(this.runtime.getStatus(targetId).status, target.name);
 
-      const sourceIni = await this.ini.readServerIni(sourceId);
-      const targetIni = await this.ini.readServerIni(targetId);
-      const targetPolicy = this.backups.getPolicy(targetId);
-      const sourcePolicy = this.backups.getPolicy(sourceId);
-
-      const freshFingerprint = this.buildFingerprint(
-        source,
-        target,
-        sourceIni.payload,
-        targetIni.payload,
-        sourcePolicy,
-        targetPolicy,
-        selection,
-      );
+      const ctx = await this.loadTransferContext(sourceId, targetId);
+      const freshFingerprint = this.buildFingerprint(source, target, selection, ctx);
       if (freshFingerprint !== fingerprint.trim()) {
         throw new Error("Configuration changed since preview — regenerate the preview and try again");
       }
 
-      const composed = this.composePayload(source, target, sourceIni.payload, targetIni.payload, selection);
-      const iniPreview = finalizeClusterIniApplyPreview(buildIniPreview(targetIni.payload, composed.ini));
+      const composed = this.composePayload(source, target, ctx.sourceIni.payload, ctx.targetIni.payload, selection);
+      const iniPreview = finalizeClusterIniApplyPreview(buildIniPreview(ctx.targetIni.payload, composed.ini));
       if (!iniPreview.valid) {
         throw new Error(`Invalid INI: ${iniPreview.issues.map((i) => `${i.fileKey}: ${i.message}`).join(" | ")}`);
       }
 
       const profileSnapshot = { ...target };
-      const policySnapshot = { ...targetPolicy };
-      const { backupId, snapshotDir } = await this.createPreCopySnapshot(targetId, targetIni);
+      const { backupId, snapshotDir } = await this.createPreCopySnapshot(targetId, ctx.targetIni, ctx);
 
       try {
         // INI first: instances.update syncs owned keys to GUS asynchronously and
         // must not race-clobber rates written by this transfer.
         if (selection.gameUserSettings.enabled || selection.game.enabled) {
-          await this.writeIniPayload(targetIni, composed.ini, selection);
+          await this.writeIniPayload(ctx.targetIni, composed.ini, selection);
         }
 
-        // Profile fields (mods / extraArgs / passwords)
-        if (selection.mods.enabled || selection.extraArgs.enabled || selection.passwords) {
-          const composedMods = selection.mods.enabled
-            ? composeModLists(
-                {
-                  mods: source.mods,
-                  disabledMods: source.disabledMods ?? [],
-                  passiveMods: source.passiveMods ?? [],
-                  modMetadataCache: source.modMetadataCache ?? {},
-                },
-                {
-                  mods: target.mods,
-                  disabledMods: target.disabledMods ?? [],
-                  passiveMods: target.passiveMods ?? [],
-                  modMetadataCache: target.modMetadataCache ?? {},
-                },
-                selection.mods.strategy,
-              )
-            : null;
-          this.instances.update(targetId, {
-            name: target.name,
-            map: target.map,
-            mapModId: target.mapModId ?? null,
-            mapSaveFolder: target.mapSaveFolder ?? null,
-            installDir: target.installDir,
-            autoStart: target.autoStart,
-            useAsaApi: target.useAsaApi === true,
-            useAsaApiLoader: target.useAsaApiLoader === true,
-            sessionName: target.sessionName,
-            maxPlayers: target.maxPlayers,
-            gamePort: target.gamePort,
-            queryPort: target.queryPort,
-            rconPort: target.rconPort,
-            serverPassword: selection.passwords ? source.serverPassword : target.serverPassword,
-            adminPassword: selection.passwords ? source.adminPassword : target.adminPassword,
-            clusterId: target.clusterId,
-            clusterDir: target.clusterDir,
-            extraArgs: selection.extraArgs.enabled
-              ? composeStringList(source.extraArgs, target.extraArgs, selection.extraArgs.strategy)
-              : [...target.extraArgs],
-            structuredLaunchArgs: selection.extraArgs.enabled
-              ? selection.extraArgs.strategy === "replace"
-                ? { ...(source.structuredLaunchArgs ?? {}) }
-                : {
-                    ...(target.structuredLaunchArgs ?? {}),
-                    ...(source.structuredLaunchArgs ?? {}),
-                  }
-              : { ...(target.structuredLaunchArgs ?? {}) },
-            mods: composedMods !== null ? composedMods.mods : [...target.mods],
-            disabledMods: composedMods !== null ? composedMods.disabledMods : [...(target.disabledMods ?? [])],
-            passiveMods: composedMods !== null ? composedMods.passiveMods : [...(target.passiveMods ?? [])],
-            modMetadataCache:
-              composedMods !== null ? composedMods.modMetadataCache : { ...(target.modMetadataCache ?? {}) },
-          });
+        if (profileNeedsTransferWrite(selection)) {
+          this.instances.update(targetId, buildTransferredProfileInput(source, target, selection));
         }
 
         if (selection.backupPolicy) {
           this.backups.setPolicy(targetId, {
-            enabled: sourcePolicy.enabled,
-            intervalMinutes: sourcePolicy.intervalMinutes,
-            retainCountWorld: sourcePolicy.retainCountWorld,
-            retainCountPlayers: sourcePolicy.retainCountPlayers,
-            retainCountIni: sourcePolicy.retainCountIni,
+            ...backupPolicyWriteFromSnapshot(ctx.sourcePolicy),
             // Keep the target's backup root — never inherit the source path.
-            backupDir: targetPolicy.backupDir,
-            protectNewManualWorld: sourcePolicy.protectNewManualWorld,
-            protectNewManualIni: sourcePolicy.protectNewManualIni,
+            backupDir: ctx.targetPolicy.backupDir,
           });
         }
+
+        if (selection.crashRecovery) {
+          this.crashRecovery.setPolicy(targetId, {
+            enabled: ctx.sourceCrash.enabled,
+            maxAttempts: ctx.sourceCrash.maxAttempts,
+            backoffSeconds: ctx.sourceCrash.backoffSeconds,
+            stabilitySeconds: ctx.sourceCrash.stabilitySeconds,
+            paused: ctx.targetCrash.paused,
+          });
+        }
+
+        if (selection.maintenanceSchedule) {
+          await this.maintenance.setPolicy(targetId, maintenanceWriteFromPolicy(ctx.sourceMaintenance));
+        }
       } catch (error) {
-        await this.rollbackTarget(targetId, profileSnapshot, policySnapshot, targetIni, snapshotDir, selection);
+        await this.rollbackTarget(
+          targetId,
+          profileSnapshot,
+          ctx.targetPolicy,
+          ctx.targetCrash,
+          ctx.targetMaintenance,
+          ctx.targetIni,
+          snapshotDir,
+          selection,
+        );
         throw new Error(
           `Configuration copy failed; previous target settings restored${
             backupId !== null ? ` (backup ${backupId})` : ""
@@ -305,7 +243,7 @@ export class ConfigTransferService {
         targetName: target.name,
         fingerprint: freshFingerprint,
         iniPreview,
-        profileDiff: this.buildProfileDiff(source, target, selection, sourcePolicy, targetPolicy),
+        profileDiff: this.buildProfileDiff(source, target, selection, ctx),
         backupId,
         snapshotDir,
       };
@@ -334,26 +272,42 @@ export class ConfigTransferService {
     };
   }
 
+  private async loadTransferContext(sourceId: string, targetId: string) {
+    const sourceIni = await this.ini.readServerIni(sourceId);
+    const targetIni = await this.ini.readServerIni(targetId);
+    return {
+      sourceIni,
+      targetIni,
+      sourcePolicy: this.backups.getPolicy(sourceId),
+      targetPolicy: this.backups.getPolicy(targetId),
+      sourceCrash: this.readCrashPolicy(sourceId),
+      targetCrash: this.readCrashPolicy(targetId),
+      sourceMaintenance: this.readMaintenancePolicy(sourceId),
+      targetMaintenance: this.readMaintenancePolicy(targetId),
+    };
+  }
+
   private buildFingerprint(
     source: ServerProfile,
     target: ServerProfile,
-    sourceIni: ServerIniPayload,
-    targetIni: ServerIniPayload,
-    sourcePolicy: BackupPolicy,
-    targetPolicy: BackupPolicy,
     selection: ConfigTransferSelection,
+    ctx: Awaited<ReturnType<ConfigTransferService["loadTransferContext"]>>,
   ): string {
     return hashParts([
       source.id,
       target.id,
       profileTransferFingerprint(source),
       profileTransferFingerprint(target),
-      sourceIni.gameUserSettings,
-      sourceIni.game,
-      targetIni.gameUserSettings,
-      targetIni.game,
-      policyFingerprint(sourcePolicy),
-      policyFingerprint(targetPolicy),
+      ctx.sourceIni.payload.gameUserSettings,
+      ctx.sourceIni.payload.game,
+      ctx.targetIni.payload.gameUserSettings,
+      ctx.targetIni.payload.game,
+      policyFingerprint(ctx.sourcePolicy),
+      policyFingerprint(ctx.targetPolicy),
+      crashRecoveryFingerprint(ctx.sourceCrash),
+      crashRecoveryFingerprint(ctx.targetCrash),
+      maintenanceFingerprint(ctx.sourceMaintenance),
+      maintenanceFingerprint(ctx.targetMaintenance),
       JSON.stringify(selection),
     ]);
   }
@@ -362,82 +316,26 @@ export class ConfigTransferService {
     source: ServerProfile,
     target: ServerProfile,
     selection: ConfigTransferSelection,
-    sourcePolicy: BackupPolicy,
-    targetPolicy: BackupPolicy,
-  ): ConfigTransferProfileDiff {
-    const composedMods = selection.mods.enabled
-      ? composeModLists(
-          {
-            mods: source.mods,
-            disabledMods: source.disabledMods ?? [],
-            modMetadataCache: source.modMetadataCache ?? {},
-          },
-          {
-            mods: target.mods,
-            disabledMods: target.disabledMods ?? [],
-            modMetadataCache: target.modMetadataCache ?? {},
-          },
-          selection.mods.strategy,
-        )
-      : null;
-    return {
-      mods:
-        composedMods !== null
-          ? {
-              before: [...target.mods],
-              after: composedMods.mods,
-              disabledBefore: [...(target.disabledMods ?? [])],
-              disabledAfter: composedMods.disabledMods,
-            }
-          : null,
-      extraArgs: selection.extraArgs.enabled
-        ? {
-            before: [...target.extraArgs],
-            after: composeStringList(source.extraArgs, target.extraArgs, selection.extraArgs.strategy),
-          }
-        : null,
-      structuredLaunchArgs: selection.extraArgs.enabled
-        ? {
-            before: buildStructuredLaunchArgList(target.structuredLaunchArgs),
-            after: buildStructuredLaunchArgList(
-              selection.extraArgs.strategy === "replace"
-                ? { ...(source.structuredLaunchArgs ?? {}) }
-                : {
-                    ...(target.structuredLaunchArgs ?? {}),
-                    ...(source.structuredLaunchArgs ?? {}),
-                  },
-            ),
-          }
-        : null,
-      backupPolicy: selection.backupPolicy
-        ? {
-            before: {
-              enabled: targetPolicy.enabled,
-              intervalMinutes: targetPolicy.intervalMinutes,
-              retainCountWorld: targetPolicy.retainCountWorld,
-              retainCountPlayers: targetPolicy.retainCountPlayers,
-              retainCountIni: targetPolicy.retainCountIni,
-              backupDir: targetPolicy.backupDir,
-              protectNewManualWorld: targetPolicy.protectNewManualWorld,
-              protectNewManualIni: targetPolicy.protectNewManualIni,
-            },
-            after: {
-              enabled: sourcePolicy.enabled,
-              intervalMinutes: sourcePolicy.intervalMinutes,
-              retainCountWorld: sourcePolicy.retainCountWorld,
-              retainCountPlayers: sourcePolicy.retainCountPlayers,
-              retainCountIni: sourcePolicy.retainCountIni,
-              backupDir: targetPolicy.backupDir,
-              protectNewManualWorld: sourcePolicy.protectNewManualWorld,
-              protectNewManualIni: sourcePolicy.protectNewManualIni,
-            },
-          }
-        : null,
-      passwords: selection.passwords ? { changed: true, redacted: true } : null,
-    };
+    ctx: Awaited<ReturnType<ConfigTransferService["loadTransferContext"]>>,
+  ) {
+    return buildConfigTransferProfileDiff(
+      source,
+      target,
+      selection,
+      ctx.sourcePolicy,
+      ctx.targetPolicy,
+      ctx.sourceCrash,
+      ctx.targetCrash,
+      ctx.sourceMaintenance,
+      ctx.targetMaintenance,
+    );
   }
 
-  private buildWarnings(source: ServerProfile, selection: ConfigTransferSelection): string[] {
+  private async buildWarnings(
+    source: ServerProfile,
+    target: ServerProfile,
+    selection: ConfigTransferSelection,
+  ): Promise<string[]> {
     const warnings: string[] = [];
     if (this.runtime.getStatus(source.id).status !== "stopped") {
       warnings.push("Source is running — we copy saved settings, not live game memory.");
@@ -445,12 +343,22 @@ export class ConfigTransferService {
     if (selection.passwords) {
       warnings.push("Passwords will be copied (hidden in this preview).");
     }
+    if (composedLaunchEnablesExclusiveJoin(source, target, selection)) {
+      warnings.push(CONFIG_TRANSFER_EXCLUSIVE_JOIN_WARNING);
+    }
+    if (selection.asaApi && source.useAsaApi === true && !asaApiStartFilesReady(target.installDir, source)) {
+      const modeLabel = source.useAsaApiLoader === true ? "AsaApiLoader" : "Version.dll";
+      warnings.push(
+        `Source uses Ark Server API (${modeLabel}), but this target is missing the files that mode needs. Start will fail until you install Ark Server API on that profile.`,
+      );
+    }
     return warnings;
   }
 
   private async createPreCopySnapshot(
     serverId: string,
     current: Awaited<ReturnType<IniService["readServerIni"]>>,
+    ctx: Awaited<ReturnType<ConfigTransferService["loadTransferContext"]>>,
   ): Promise<{ backupId: string | null; snapshotDir: string }> {
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const snapshotDir = join(dirname(current.gameUserSettingsPath), ".yark-pre-copy", stamp);
@@ -462,12 +370,19 @@ export class ConfigTransferService {
     );
     await this.copyOrWrite(current.gameIniPath, join(snapshotDir, "Game.ini"), current.payload.game);
 
-    // Persist a JSON snapshot of profile+policy for rollback.
     const target = this.requireServer(serverId);
-    const policy = this.backups.getPolicy(serverId);
     await writeFile(
       join(snapshotDir, "profile-policy.json"),
-      JSON.stringify({ profile: target, policy }, null, 2),
+      JSON.stringify(
+        {
+          profile: target,
+          policy: ctx.targetPolicy,
+          crashRecovery: ctx.targetCrash,
+          maintenance: ctx.targetMaintenance,
+        },
+        null,
+        2,
+      ),
       "utf8",
     );
 
@@ -515,51 +430,24 @@ export class ConfigTransferService {
     targetId: string,
     profileSnapshot: ServerProfile,
     policySnapshot: BackupPolicy,
+    crashSnapshot: CrashRecoveryPolicy,
+    maintenanceSnapshotRow: MaintenancePolicy,
     targetIni: Awaited<ReturnType<IniService["readServerIni"]>>,
     snapshotDir: string,
     selection: ConfigTransferSelection,
   ): Promise<void> {
     try {
-      if (selection.mods.enabled || selection.extraArgs.enabled || selection.passwords) {
-        this.instances.update(targetId, {
-          name: profileSnapshot.name,
-          map: profileSnapshot.map,
-          mapModId: profileSnapshot.mapModId ?? null,
-          mapSaveFolder: profileSnapshot.mapSaveFolder ?? null,
-          installDir: profileSnapshot.installDir,
-          autoStart: profileSnapshot.autoStart,
-          useAsaApi: profileSnapshot.useAsaApi === true,
-          useAsaApiLoader: profileSnapshot.useAsaApiLoader === true,
-          sessionName: profileSnapshot.sessionName,
-          maxPlayers: profileSnapshot.maxPlayers,
-          gamePort: profileSnapshot.gamePort,
-          queryPort: profileSnapshot.queryPort,
-          rconPort: profileSnapshot.rconPort,
-          serverPassword: profileSnapshot.serverPassword,
-          adminPassword: profileSnapshot.adminPassword,
-          clusterId: profileSnapshot.clusterId,
-          clusterDir: profileSnapshot.clusterDir,
-          extraArgs: [...profileSnapshot.extraArgs],
-          structuredLaunchArgs: {
-            ...(profileSnapshot.structuredLaunchArgs ?? {}),
-          },
-          mods: [...profileSnapshot.mods],
-          disabledMods: [...(profileSnapshot.disabledMods ?? [])],
-          passiveMods: [...(profileSnapshot.passiveMods ?? [])],
-          modMetadataCache: { ...(profileSnapshot.modMetadataCache ?? {}) },
-        });
+      if (profileNeedsTransferWrite(selection)) {
+        this.instances.update(targetId, profileInputFromSnapshot(profileSnapshot));
       }
       if (selection.backupPolicy) {
-        this.backups.setPolicy(targetId, {
-          enabled: policySnapshot.enabled,
-          intervalMinutes: policySnapshot.intervalMinutes,
-          retainCountWorld: policySnapshot.retainCountWorld,
-          retainCountPlayers: policySnapshot.retainCountPlayers,
-          retainCountIni: policySnapshot.retainCountIni,
-          backupDir: policySnapshot.backupDir,
-          protectNewManualWorld: policySnapshot.protectNewManualWorld,
-          protectNewManualIni: policySnapshot.protectNewManualIni,
-        });
+        this.backups.setPolicy(targetId, backupPolicyWriteFromSnapshot(policySnapshot));
+      }
+      if (selection.crashRecovery) {
+        this.crashRecoveryRepo.restorePolicy(crashSnapshot);
+      }
+      if (selection.maintenanceSchedule) {
+        this.maintenanceRepo.setPolicy(maintenanceWriteFromSnapshot(targetId, maintenanceSnapshotRow));
       }
       if (selection.gameUserSettings.enabled || selection.game.enabled) {
         const gus = await readFile(join(snapshotDir, "GameUserSettings.ini"), "utf8").catch(
@@ -582,6 +470,16 @@ export class ConfigTransferService {
         }`,
       );
     }
+  }
+
+  private readCrashPolicy(serverId: string): CrashRecoveryPolicy {
+    this.crashRecoveryRepo.ensurePolicy(serverId);
+    return this.crashRecoveryRepo.getPolicy(serverId);
+  }
+
+  private readMaintenancePolicy(serverId: string): MaintenancePolicy {
+    this.maintenanceRepo.ensurePolicy(serverId);
+    return this.maintenanceRepo.getPolicy(serverId);
   }
 
   private requireServer(serverId: string): ServerProfile {

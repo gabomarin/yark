@@ -3,7 +3,15 @@ import {
   type ConfigTransferIniFileSelection,
   type ConfigTransferSelection,
 } from "@shared/ini/config-transfer";
-import type { ConfigTransferIniCategoryInfo, ServerProfile, ServerRuntimeInfo, ServerStatus } from "@shared/types";
+import type {
+  ConfigTransferCrashRecoverySnapshot,
+  ConfigTransferDescribeResult,
+  ConfigTransferIniCategoryInfo,
+  ConfigTransferMaintenanceSnapshot,
+  ServerProfile,
+  ServerRuntimeInfo,
+  ServerStatus,
+} from "@shared/types";
 
 export type CopyConfigurationStep = 1 | 2 | 3 | 4;
 
@@ -237,8 +245,46 @@ export function selectionHasWork(selection: ConfigTransferSelection): boolean {
     selection.mods.enabled ||
     selection.extraArgs.enabled ||
     selection.backupPolicy ||
-    selection.passwords
+    selection.passwords ||
+    selection.crashRecovery ||
+    selection.maintenanceSchedule ||
+    selection.asaApi ||
+    selection.maxPlayers
   );
+}
+
+export function formatMaxPlayersCopyLabel(maxPlayers: number): string {
+  if (maxPlayers === 0) return "0 (omit -WinLiveMaxPlayers; ASA defaults to 70)";
+  return `${maxPlayers} slots`;
+}
+
+export function formatCrashRecoveryCopyLabel(policy: ConfigTransferCrashRecoverySnapshot): string {
+  if (!policy.enabled) return "Off";
+  return `On · ${policy.maxAttempts} attempts · ${policy.backoffSeconds}s backoff · ${policy.stabilitySeconds}s stable`;
+}
+
+export function formatAsaApiCopyLabel(useAsaApi: boolean, useAsaApiLoader: boolean): string {
+  if (!useAsaApi) return "Off";
+  return useAsaApiLoader ? "Load on Start · AsaApiLoader" : "Load on Start · Version.dll";
+}
+
+export function formatMaintenanceCopyLabel(policy: ConfigTransferMaintenanceSnapshot): string {
+  const jobs = [
+    policy.restartEnabled ? `restart ${policy.restartTimeLocal}` : "restart off",
+    policy.wipeEnabled ? "wipe on" : "wipe off",
+    policy.updateEnabled ? "auto-update on" : "auto-update off",
+    `restart warnings ${policy.restartWarnings.preset}`,
+    `update warnings ${policy.updateWarnings.preset}`,
+    policy.manualRestartWarningsEnabled
+      ? `manual warnings ${policy.manualRestartWarnings.preset}`
+      : "manual warnings off",
+  ];
+  return jobs.join(" · ");
+}
+
+export function describeMaxPlayersCard(describe: ConfigTransferDescribeResult | null): string {
+  if (describe === null) return "Slot limit passed as -WinLiveMaxPlayers. Empty or 0 omits the flag.";
+  return formatMaxPlayersCopyLabel(describe.maxPlayers);
 }
 
 export function listCopyTargets(servers: ServerProfile[], sourceId: string): ServerProfile[] {

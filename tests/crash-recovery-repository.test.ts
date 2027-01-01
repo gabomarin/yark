@@ -61,6 +61,48 @@ describe("CrashRecoveryRepository", () => {
     }
   });
 
+  it("restores attempts, pause, and last failure after a failed config copy", () => {
+    const db = openDatabase(":memory:");
+    try {
+      const repo = new CrashRecoveryRepository(db);
+      repo.ensurePolicy("srv-1");
+      repo.setPolicy("srv-1", {
+        enabled: true,
+        maxAttempts: 5,
+        backoffSeconds: 45,
+        stabilitySeconds: 600,
+        paused: false,
+      });
+      repo.recordAttempt("srv-1", 2, "seeded crash");
+      repo.setPolicy("srv-1", {
+        enabled: true,
+        maxAttempts: 5,
+        backoffSeconds: 45,
+        stabilitySeconds: 600,
+        paused: true,
+      });
+      const snapshot = repo.getPolicy("srv-1");
+
+      repo.setPolicy("srv-1", {
+        enabled: false,
+        maxAttempts: 3,
+        backoffSeconds: 30,
+        stabilitySeconds: 600,
+        paused: false,
+      });
+      const restored = repo.restorePolicy(snapshot);
+      expect(restored.enabled).toBe(true);
+      expect(restored.maxAttempts).toBe(5);
+      expect(restored.backoffSeconds).toBe(45);
+      expect(restored.attempts).toBe(2);
+      expect(restored.paused).toBe(true);
+      expect(restored.lastFailureReason).toBe("seeded crash");
+      expect(restored.updatedAt).toBe(snapshot.updatedAt);
+    } finally {
+      db.close();
+    }
+  });
+
   it("clamps out-of-range values read from the row", () => {
     const db = openDatabase(":memory:");
     try {

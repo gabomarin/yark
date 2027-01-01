@@ -1,5 +1,5 @@
 import { existsSync, renameSync, rmSync } from "node:fs";
-import { asaApiVersionDllDisabledPath, asaApiVersionDllPath } from "./asa-api-paths";
+import { asaApiLoaderPath, asaApiVersionDllDisabledPath, asaApiVersionDllPath } from "./asa-api-paths";
 
 export type AsaApiInjectMode = "off" | "versionDll" | "loader";
 
@@ -8,6 +8,21 @@ export function resolveAsaApiInjectMode(profile: { useAsaApi?: boolean; useAsaAp
   if (profile.useAsaApi !== true) return "off";
   if (profile.useAsaApiLoader === true) return "loader";
   return "versionDll";
+}
+
+/**
+ * True when Start can use this profile's AsaApi mode with files already on disk.
+ * Loader mode needs AsaApiLoader.exe. Version.dll mode accepts the active DLL or
+ * the YARK-parked copy that Start restores. Does not migrate plugin folders.
+ */
+export function asaApiStartFilesReady(
+  installDir: string,
+  profile: { useAsaApi?: boolean; useAsaApiLoader?: boolean },
+): boolean {
+  const mode = resolveAsaApiInjectMode(profile);
+  if (mode === "off") return true;
+  if (mode === "loader") return existsSync(asaApiLoaderPath(installDir));
+  return existsSync(asaApiVersionDllPath(installDir)) || existsSync(asaApiVersionDllDisabledPath(installDir));
 }
 
 /**

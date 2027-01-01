@@ -10,6 +10,7 @@ import {
 } from "../../copyConfigurationModel";
 import { CopyConfigCategoryCard } from "./CopyConfigCategoryCard";
 import { CopyConfigIniFilePicker } from "./CopyConfigIniFilePicker";
+import { CopyConfigPolicyCards } from "./CopyConfigPolicyCards";
 import { CopyConfigStrategyToggle } from "./CopyConfigStrategyToggle";
 
 interface Props {
@@ -150,6 +151,8 @@ export function CopyConfigCategoriesStep(props: Props): ReactElement {
         checked={selection.backupPolicy}
         onChange={(backupPolicy) => onChange((prev) => ({ ...prev, backupPolicy }))}
       />
+
+      <CopyConfigPolicyCards selection={selection} describe={describe} onChange={onChange} />
 
       <CopyConfigCategoryCard
         title="Passwords"
