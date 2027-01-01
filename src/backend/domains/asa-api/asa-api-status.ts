@@ -132,7 +132,7 @@ async function collectPlugins(installDir: string): Promise<AsaApiPluginInfo[]> {
 }
 
 /** True when AsaApi loader, Version.dll, or core DLL is on disk. Does not migrate plugin folders. */
-export function asaApiInstalledOnDisk(installDir: string): boolean {
+function asaApiInstalledOnDisk(installDir: string): boolean {
   return (
     existsSync(asaApiLoaderPath(installDir)) ||
     existsSync(asaApiVersionDllPath(installDir)) ||

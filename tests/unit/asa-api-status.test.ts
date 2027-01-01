@@ -3,7 +3,11 @@ import { existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { resolveAsaApiInjectMode, syncAsaApiVersionDll } from "@backend/domains/asa-api/asa-api-inject";
+import {
+  asaApiStartFilesReady,
+  resolveAsaApiInjectMode,
+  syncAsaApiVersionDll,
+} from "@backend/domains/asa-api/asa-api-inject";
 import { deleteAsaApiPlugin, readAsaApiStatus, setAsaApiPluginEnabled } from "@backend/domains/asa-api/asa-api-status";
 import { uninstallAsaApiFromInstall } from "@backend/domains/asa-api/asa-api-uninstall";
 import { resolveLaunchBinaryPath } from "@backend/domains/instances/launch-args";
@@ -118,6 +122,33 @@ describe("asa-api inject mode", () => {
     expect(resolveAsaApiInjectMode({ useAsaApi: true, useAsaApiLoader: false })).toBe("versionDll");
     expect(resolveAsaApiInjectMode({ useAsaApi: true, useAsaApiLoader: true })).toBe("loader");
     expect(resolveAsaApiInjectMode({ useAsaApi: false, useAsaApiLoader: true })).toBe("off");
+  });
+
+  it("Start readiness requires the inject-mode file, not any AsaApi artifact", async () => {
+    root = await mkdtemp(join(tmpdir(), "yark-asaapi-ready-"));
+    const win64 = join(root, "ShooterGame", "Binaries", "Win64");
+    await mkdir(join(win64, "ArkApi"), { recursive: true });
+    await writeFile(join(win64, "ArkApi", "AsaApi.dll"), "core");
+
+    expect(asaApiStartFilesReady(root, { useAsaApi: false })).toBe(true);
+    expect(asaApiStartFilesReady(root, { useAsaApi: true, useAsaApiLoader: false })).toBe(false);
+    expect(asaApiStartFilesReady(root, { useAsaApi: true, useAsaApiLoader: true })).toBe(false);
+
+    await writeFile(join(win64, "Version.dll"), "v");
+    expect(asaApiStartFilesReady(root, { useAsaApi: true, useAsaApiLoader: false })).toBe(true);
+    expect(asaApiStartFilesReady(root, { useAsaApi: true, useAsaApiLoader: true })).toBe(false);
+
+    await writeFile(join(win64, "AsaApiLoader.exe"), "loader");
+    expect(asaApiStartFilesReady(root, { useAsaApi: true, useAsaApiLoader: true })).toBe(true);
+  });
+
+  it("Version.dll Start readiness accepts a YARK-parked copy", async () => {
+    root = await mkdtemp(join(tmpdir(), "yark-asaapi-ready-park-"));
+    const win64 = join(root, "ShooterGame", "Binaries", "Win64");
+    await mkdir(win64, { recursive: true });
+    await writeFile(join(win64, "Version.dll.yark-off"), "v");
+
+    expect(asaApiStartFilesReady(root, { useAsaApi: true, useAsaApiLoader: false })).toBe(true);
   });
 
   it("parks and restores Version.dll across modes", async () => {

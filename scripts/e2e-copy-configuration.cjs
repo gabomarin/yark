@@ -271,12 +271,13 @@ async function completeCopyWizard(page, sourceName, targetNames) {
   assert.match(previewText, /[1-9]\d* INI changes/, "Preview should report INI rate/breeding changes");
   assert.match(previewText, /Crash recovery:/i, "Preview should show crash recovery source → target");
   assert.match(previewText, /Maintenance:/i, "Preview should show maintenance source → target");
+  assert.match(previewText, /restart warnings standard/i, "Preview should include copied player-warning presets");
   assert.match(previewText, /Ark Server API:/i, "Preview should show AsaApi flags");
   assert.match(previewText, /Max players:/i, "Preview should show max players source → target");
   assert.match(
     previewText,
-    /no API files on disk/i,
-    "Preview should warn when the source enables AsaApi and the target has no API files",
+    /missing the files that mode needs/i,
+    "Preview should warn when the source enables AsaApi and the target lacks that inject mode's files",
   );
   assert.match(
     previewText,

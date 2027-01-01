@@ -94,10 +94,12 @@ describe("copyConfigurationModel new copy categories (#640)", () => {
         restartTimeLocal: "04:00",
         wipeSaveWorldFirst: true,
         restartWarnings: { preset: "standard", customOffsets: [], template: "x", lastMinuteChat: true },
-        updateWarnings: { preset: "standard", customOffsets: [], template: "x", lastMinuteChat: true },
+        updateWarnings: { preset: "quiet", customOffsets: [], template: "x", lastMinuteChat: true },
         manualRestartWarnings: { preset: "quiet", customOffsets: [], template: "x", lastMinuteChat: true },
       }),
-    ).toContain("restart 04:00");
+    ).toBe(
+      "restart 04:00 · wipe off · auto-update off · restart warnings standard · update warnings quiet · manual warnings off",
+    );
   });
 });
 

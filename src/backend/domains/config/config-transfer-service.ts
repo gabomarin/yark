@@ -25,7 +25,7 @@ import type { BackupService } from "../backups/backup-service";
 import type { CrashRecoveryService } from "../crash-recovery/crash-recovery-service";
 import type { InstanceService } from "../instances/instance-service";
 import type { MaintenanceService } from "../maintenance/maintenance-service";
-import { asaApiInstalledOnDisk } from "../asa-api/asa-api-status";
+import { asaApiStartFilesReady } from "../asa-api/asa-api-inject";
 import { finalizeClusterIniApplyPreview } from "./ini-compose";
 import { buildIniPreview } from "./ini-preview";
 import type { IniService } from "./ini-service";
@@ -346,9 +346,10 @@ export class ConfigTransferService {
     if (composedLaunchEnablesExclusiveJoin(source, target, selection)) {
       warnings.push(CONFIG_TRANSFER_EXCLUSIVE_JOIN_WARNING);
     }
-    if (selection.asaApi && source.useAsaApi === true && !asaApiInstalledOnDisk(target.installDir)) {
+    if (selection.asaApi && source.useAsaApi === true && !asaApiStartFilesReady(target.installDir, source)) {
+      const modeLabel = source.useAsaApiLoader === true ? "AsaApiLoader" : "Version.dll";
       warnings.push(
-        "Source uses Ark Server API, but this target has no API files on disk. Start will fail until you install Ark Server API on that profile.",
+        `Source uses Ark Server API (${modeLabel}), but this target is missing the files that mode needs. Start will fail until you install Ark Server API on that profile.`,
       );
     }
     return warnings;

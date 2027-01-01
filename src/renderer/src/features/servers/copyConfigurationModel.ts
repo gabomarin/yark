@@ -273,6 +273,11 @@ export function formatMaintenanceCopyLabel(policy: ConfigTransferMaintenanceSnap
     policy.restartEnabled ? `restart ${policy.restartTimeLocal}` : "restart off",
     policy.wipeEnabled ? "wipe on" : "wipe off",
     policy.updateEnabled ? "auto-update on" : "auto-update off",
+    `restart warnings ${policy.restartWarnings.preset}`,
+    `update warnings ${policy.updateWarnings.preset}`,
+    policy.manualRestartWarningsEnabled
+      ? `manual warnings ${policy.manualRestartWarnings.preset}`
+      : "manual warnings off",
   ];
   return jobs.join(" · ");
 }
