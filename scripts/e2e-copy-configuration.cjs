@@ -30,7 +30,7 @@ const profileDir = path.join(profilesRoot, fixtureName);
 const serversRoot = path.join(os.tmpdir(), "yark-e2e-servers", fixtureName);
 
 const SOURCE_MODS = ["947033", "928988"];
-const SOURCE_EXTRA_ARGS = ["-NoBattlEye", "-servergamelog"];
+const SOURCE_EXTRA_ARGS = ["-NoBattlEye", "-servergamelog", "-exclusivejoin"];
 const SOURCE_GUS = [
   "[ServerSettings]",
   "XPMultiplier=2.5",
@@ -242,6 +242,10 @@ async function completeCopyWizard(page, sourceName, targetNames) {
   await enableCategory("Game.ini");
   await enableCategory("Mods");
   await enableCategory("Launch arguments");
+  await enableCategory("Crash recovery");
+  await enableCategory("Maintenance schedule");
+  await enableCategory("Ark Server API");
+  await enableCategory("Max players");
 
   // GUS must still be checked after enabling later categories.
   assert.ok(
@@ -265,6 +269,20 @@ async function completeCopyWizard(page, sourceName, targetNames) {
     });
   const previewText = (await wizard.textContent()) ?? "";
   assert.match(previewText, /[1-9]\d* INI changes/, "Preview should report INI rate/breeding changes");
+  assert.match(previewText, /Crash recovery:/i, "Preview should show crash recovery source → target");
+  assert.match(previewText, /Maintenance:/i, "Preview should show maintenance source → target");
+  assert.match(previewText, /Ark Server API:/i, "Preview should show AsaApi flags");
+  assert.match(previewText, /Max players:/i, "Preview should show max players source → target");
+  assert.match(
+    previewText,
+    /no API files on disk/i,
+    "Preview should warn when the source enables AsaApi and the target has no API files",
+  );
+  assert.match(
+    previewText,
+    /PlayersExclusiveJoinList\.txt is not copied/i,
+    "Preview should warn when copied launch options enable exclusive join",
+  );
 
   await wizard.getByRole("checkbox", { name: /Overwrite selected settings/i }).click();
   await wizard.getByRole("button", { name: /^Apply/i }).click();
@@ -310,15 +328,103 @@ async function expectEnabled(locator) {
   assert.ok(await locator.isEnabled(), "Expected control to become enabled");
 }
 
-function assertProfileLists(dbPath, serverName) {
+function openDb(dbPath) {
   const db = new DatabaseSync(dbPath);
+  db.exec("PRAGMA busy_timeout = 5000");
+  return db;
+}
+
+function seedSourceCopyPolicies(dbPath, sourceName, targetNames) {
+  const db = openDb(dbPath);
   try {
-    const row = db.prepare("SELECT mods, extra_args FROM servers WHERE name = ?").get(serverName);
+    const source = db.prepare("SELECT id FROM servers WHERE name = ?").get(sourceName);
+    assert.ok(source, `Source row missing for ${sourceName}`);
+    db.prepare("UPDATE servers SET max_players = ?, use_asa_api = 1, use_asa_api_loader = 0 WHERE id = ?").run(
+      40,
+      source.id,
+    );
+    const now = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO crash_recovery_policies (
+        server_id, enabled, max_attempts, backoff_seconds, stability_seconds,
+        attempts, paused, last_failure_reason, updated_at
+      ) VALUES (?, 1, 5, 45, 600, 0, 0, NULL, ?)
+      ON CONFLICT(server_id) DO UPDATE SET
+        enabled = 1, max_attempts = 5, backoff_seconds = 45, stability_seconds = 600, updated_at = excluded.updated_at`,
+    ).run(source.id, now);
+    db.prepare(
+      `INSERT INTO maintenance_policies (
+        server_id, restart_enabled, wipe_enabled, update_enabled,
+        restart_cadence, restart_day_of_week, restart_time_local,
+        restart_days_of_week_json, wipe_save_world_first,
+        restart_warnings_json, update_warnings_json, updated_at,
+        manual_restart_warnings, manual_restart_warning_json
+      ) VALUES (?, 1, 0, 0, 'weekly', 1, '05:30', '[1]', 1, ?, ?, ?, 0, NULL)
+      ON CONFLICT(server_id) DO UPDATE SET
+        restart_enabled = 1, restart_time_local = '05:30', restart_days_of_week_json = '[1]',
+        updated_at = excluded.updated_at`,
+    ).run(
+      source.id,
+      JSON.stringify({
+        preset: "standard",
+        customOffsets: ["30m"],
+        template: "Server restart in {time}",
+        lastMinuteChat: true,
+      }),
+      JSON.stringify({
+        preset: "standard",
+        customOffsets: ["15m"],
+        template: "Server update in {time}",
+        lastMinuteChat: true,
+      }),
+      now,
+    );
+
+    for (const targetName of targetNames) {
+      const target = db.prepare("SELECT id FROM servers WHERE name = ?").get(targetName);
+      assert.ok(target, `Target row missing for ${targetName}`);
+      db.prepare(
+        `INSERT INTO crash_recovery_policies (
+          server_id, enabled, max_attempts, backoff_seconds, stability_seconds,
+          attempts, paused, last_failure_reason, updated_at
+        ) VALUES (?, 0, 3, 30, 600, 2, 1, 'seeded crash', ?)
+        ON CONFLICT(server_id) DO UPDATE SET
+          enabled = 0, attempts = 2, paused = 1, last_failure_reason = 'seeded crash', updated_at = excluded.updated_at`,
+      ).run(target.id, now);
+    }
+  } finally {
+    db.close();
+  }
+}
+
+function assertProfileLists(dbPath, serverName) {
+  const db = openDb(dbPath);
+  try {
+    const row = db
+      .prepare("SELECT id, mods, extra_args, max_players, use_asa_api, use_asa_api_loader FROM servers WHERE name = ?")
+      .get(serverName);
     assert.ok(row, `Server row missing for ${serverName}`);
     const mods = JSON.parse(row.mods);
     const extraArgs = JSON.parse(row.extra_args);
     assert.deepEqual(mods, SOURCE_MODS, `${serverName} mods should match source`);
     assert.deepEqual(extraArgs, SOURCE_EXTRA_ARGS, `${serverName} launch args should match source`);
+    assert.equal(row.max_players, 40, `${serverName} max players should match source`);
+    assert.equal(row.use_asa_api, 1, `${serverName} AsaApi flag should match source`);
+    assert.equal(row.use_asa_api_loader, 0, `${serverName} AsaApi loader flag should match source`);
+
+    const crash = db.prepare("SELECT * FROM crash_recovery_policies WHERE server_id = ?").get(row.id);
+    assert.ok(crash, `${serverName} crash recovery row missing`);
+    assert.equal(crash.enabled, 1, `${serverName} crash recovery should copy enabled`);
+    assert.equal(crash.max_attempts, 5, `${serverName} crash recovery should copy max attempts`);
+    assert.equal(crash.backoff_seconds, 45, `${serverName} crash recovery should copy backoff`);
+    assert.equal(crash.attempts, 2, `${serverName} crash recovery attempts must stay on the target`);
+    assert.equal(crash.paused, 1, `${serverName} crash recovery pause must stay on the target`);
+    assert.equal(crash.last_failure_reason, "seeded crash", `${serverName} crash reason must stay on the target`);
+
+    const maintenance = db.prepare("SELECT * FROM maintenance_policies WHERE server_id = ?").get(row.id);
+    assert.ok(maintenance, `${serverName} maintenance row missing`);
+    assert.equal(maintenance.restart_enabled, 1, `${serverName} maintenance restart should copy`);
+    assert.equal(maintenance.restart_time_local, "05:30", `${serverName} maintenance time should copy`);
   } finally {
     db.close();
   }
@@ -381,6 +487,10 @@ async function run() {
     writeIniPair(installB, TARGET_GUS, "[/Script/ShooterGame.ShooterGameMode]\n");
     writeIniPair(installC, TARGET_GUS, "[/Script/ShooterGame.ShooterGameMode]\n");
 
+    const dbPath = path.join(profileDir, "yark-server-manager.db");
+    console.log("E2E_COPY_CONFIG seed source max players / crash / maintenance / AsaApi");
+    seedSourceCopyPolicies(dbPath, nameSource, [nameB, nameC]);
+
     console.log("E2E_COPY_CONFIG run wizard source → B+C");
     await completeCopyWizard(page, nameSource, [nameB, nameC]);
 
@@ -391,7 +501,6 @@ async function run() {
     await quitApp(app);
     app = null;
 
-    const dbPath = path.join(profileDir, "yark-server-manager.db");
     assertProfileLists(dbPath, nameB);
     assertProfileLists(dbPath, nameC);
 

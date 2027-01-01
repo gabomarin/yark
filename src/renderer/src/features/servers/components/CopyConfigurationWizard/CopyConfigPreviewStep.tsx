@@ -3,6 +3,7 @@ import { Accordion, Badge, Checkbox, Group, Stack, Text } from "@mantine/core";
 import { AppAlert } from "@ui/AppAlert/AppAlert";
 import type { ConfigTransferPreview } from "@shared/types";
 import { ClusterIniDiffSummary } from "@features/clusters/components/ClusterIniDiffSummary/ClusterIniDiffSummary";
+import { CopyConfigPreviewDiffs } from "./CopyConfigPreviewDiffs";
 
 interface Props {
   previews: ConfigTransferPreview[];
@@ -39,28 +40,7 @@ function PreviewBody(props: { preview: ConfigTransferPreview; showTargetHeading:
         secretNote="Ports, session name, and passwords stay on the target unless you opted in."
       />
 
-      {preview.profileDiff.mods !== null && (
-        <Text size="sm">
-          Mods: {preview.profileDiff.mods.before.length} → {preview.profileDiff.mods.after.length}
-        </Text>
-      )}
-      {preview.profileDiff.extraArgs !== null && (
-        <Text size="sm">
-          Extra args: {preview.profileDiff.extraArgs.before.length} → {preview.profileDiff.extraArgs.after.length}
-        </Text>
-      )}
-      {preview.profileDiff.structuredLaunchArgs !== null && (
-        <Text size="sm">
-          Structured launch: {preview.profileDiff.structuredLaunchArgs.before.length} →{" "}
-          {preview.profileDiff.structuredLaunchArgs.after.length}
-        </Text>
-      )}
-      {preview.profileDiff.backupPolicy !== null && <Text size="sm">Backup schedule will be updated.</Text>}
-      {preview.profileDiff.passwords !== null && (
-        <Text size="sm" style={{ color: "var(--app-color-fossil)" }}>
-          Passwords will be copied (hidden here).
-        </Text>
-      )}
+      <CopyConfigPreviewDiffs preview={preview} />
     </Stack>
   );
 }

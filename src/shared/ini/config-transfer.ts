@@ -3,7 +3,12 @@
  * Shared between renderer validation and backend composition.
  */
 
+import type { StructuredLaunchArgs } from "../asa/structured-launch-options";
 import { isYarkOwnedIniKey } from "../asa/yark-owned-ini-keys";
+
+/** Preview warning when copied launch options enable exclusive join (#640). */
+export const CONFIG_TRANSFER_EXCLUSIVE_JOIN_WARNING =
+  "Launch options enable exclusive join. PlayersExclusiveJoinList.txt is not copied; an empty list blocks joins.";
 
 export type ConfigTransferIniStrategy = "merge" | "replace";
 
@@ -40,6 +45,14 @@ export interface ConfigTransferSelection {
   backupPolicy: boolean;
   /** Opt-in; copies admin/server passwords from source onto target profile. */
   passwords: boolean;
+  /** Opt-in; copies crash-recovery knobs only (#640). */
+  crashRecovery: boolean;
+  /** Opt-in; copies maintenance schedule/warnings (#640). */
+  maintenanceSchedule: boolean;
+  /** Opt-in; copies AsaApi Load-on-Start flags only (#640). */
+  asaApi: boolean;
+  /** Opt-in; copies profile maxPlayers / -WinLiveMaxPlayers (#640). */
+  maxPlayers: boolean;
 }
 
 export function emptyIniFileSelection(strategy: ConfigTransferIniStrategy = "merge"): ConfigTransferIniFileSelection {
@@ -64,6 +77,10 @@ export function emptyConfigTransferSelection(): ConfigTransferSelection {
     extraArgs: emptyListSelection(),
     backupPolicy: false,
     passwords: false,
+    crashRecovery: false,
+    maintenanceSchedule: false,
+    asaApi: false,
+    maxPlayers: false,
   };
 }
 
@@ -74,7 +91,11 @@ export function configTransferSelectionHasWork(selection: ConfigTransferSelectio
     selection.mods.enabled ||
     selection.extraArgs.enabled ||
     selection.backupPolicy ||
-    selection.passwords
+    selection.passwords ||
+    selection.crashRecovery ||
+    selection.maintenanceSchedule ||
+    selection.asaApi ||
+    selection.maxPlayers
   );
 }
 
@@ -104,6 +125,30 @@ export function composeStringList(
     next.push(item);
   }
   return next;
+}
+
+/** Overlay structured Launch selections by catalog id, or replace with the source map. */
+export function composeStructuredLaunchArgs(
+  source: StructuredLaunchArgs | null | undefined,
+  target: StructuredLaunchArgs | null | undefined,
+  strategy: ConfigTransferIniStrategy,
+): StructuredLaunchArgs {
+  if (strategy === "replace") return { ...(source ?? {}) };
+  return { ...(target ?? {}), ...(source ?? {}) };
+}
+
+function launchTokenStem(token: string): string {
+  let t = token.trim();
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+    t = t.slice(1, -1).trim();
+  }
+  t = (t.split(/[=\s]/)[0] ?? "").trim();
+  return t.replace(/^[?-]+/, "").toLowerCase();
+}
+
+/** True when composed Extra arguments or structured tokens include exclusive join. */
+export function launchTokensEnableExclusiveJoin(tokens: readonly string[]): boolean {
+  return tokens.some((token) => launchTokenStem(token) === "exclusivejoin");
 }
 
 export function composeModLists<TCache>(
@@ -173,6 +218,10 @@ export function assertConfigTransferSelection(selection: unknown): ConfigTransfe
     extraArgs: assertListSelection(raw.extraArgs, "extraArgs"),
     backupPolicy: Boolean(raw.backupPolicy),
     passwords: Boolean(raw.passwords),
+    crashRecovery: Boolean(raw.crashRecovery),
+    maintenanceSchedule: Boolean(raw.maintenanceSchedule),
+    asaApi: Boolean(raw.asaApi),
+    maxPlayers: Boolean(raw.maxPlayers),
   };
 }
 

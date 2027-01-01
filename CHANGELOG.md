@@ -9,6 +9,10 @@ How to bump versions and cut releases: see [docs/versioning.md](docs/versioning.
 
 ## [Unreleased]
 
+### Added
+
+- **Copy configuration** can also copy crash recovery, the maintenance schedule, Ark Server API flags, and max players to stopped targets (#640).
+
 ## [0.29.3] - 2026-12-23
 
 ### Changed

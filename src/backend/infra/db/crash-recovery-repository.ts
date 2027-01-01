@@ -137,6 +137,48 @@ export class CrashRecoveryRepository {
     return this.getPolicy(serverId);
   }
 
+  /**
+   * Restore a full policy row after a failed config copy.
+   * Unlike {@link setPolicy}, this writes attempts and lastFailureReason.
+   */
+  restorePolicy(policy: CrashRecoveryPolicy): CrashRecoveryPolicy {
+    this.ensurePolicy(policy.serverId);
+    this.db
+      .prepare(
+        `UPDATE crash_recovery_policies
+         SET enabled = ?, max_attempts = ?, backoff_seconds = ?, stability_seconds = ?,
+             attempts = ?, paused = ?, last_failure_reason = ?, updated_at = ?
+         WHERE server_id = ?`,
+      )
+      .run(
+        policy.enabled ? 1 : 0,
+        clampCrashRecoveryInt(
+          policy.maxAttempts,
+          CRASH_RECOVERY_LIMITS.minAttempts,
+          CRASH_RECOVERY_LIMITS.maxAttempts,
+          DEFAULT_CRASH_RECOVERY.maxAttempts,
+        ),
+        clampCrashRecoveryInt(
+          policy.backoffSeconds,
+          CRASH_RECOVERY_LIMITS.minBackoffSeconds,
+          CRASH_RECOVERY_LIMITS.maxBackoffSeconds,
+          DEFAULT_CRASH_RECOVERY.backoffSeconds,
+        ),
+        clampCrashRecoveryInt(
+          policy.stabilitySeconds,
+          CRASH_RECOVERY_LIMITS.minStabilitySeconds,
+          CRASH_RECOVERY_LIMITS.maxStabilitySeconds,
+          DEFAULT_CRASH_RECOVERY.stabilitySeconds,
+        ),
+        Math.max(0, Math.trunc(policy.attempts)),
+        policy.paused ? 1 : 0,
+        policy.lastFailureReason,
+        policy.updatedAt,
+        policy.serverId,
+      );
+    return this.getPolicy(policy.serverId);
+  }
+
   /** Persist the consumed budget after an unexpected exit. */
   recordAttempt(serverId: string, attempts: number, lastFailureReason: string | null): void {
     this.db

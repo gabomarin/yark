@@ -1203,6 +1203,33 @@ export interface ConfigTransferDescribeResult {
   /** Structured Launch-tab tokens from the source (composed preview). */
   structuredLaunchArgs: string[];
   hasPasswords: boolean;
+  maxPlayers: number;
+  useAsaApi: boolean;
+  useAsaApiLoader: boolean;
+  crashRecovery: ConfigTransferCrashRecoverySnapshot;
+  maintenanceSchedule: ConfigTransferMaintenanceSnapshot;
+}
+
+/** Crash-recovery knobs copied by config transfer (runtime budget stays on the target). */
+export interface ConfigTransferCrashRecoverySnapshot {
+  enabled: boolean;
+  maxAttempts: number;
+  backoffSeconds: number;
+  stabilitySeconds: number;
+}
+
+/** Maintenance policy fields copied by config transfer (session runtime stays on the target). */
+export interface ConfigTransferMaintenanceSnapshot {
+  restartEnabled: boolean;
+  wipeEnabled: boolean;
+  updateEnabled: boolean;
+  manualRestartWarningsEnabled: boolean;
+  restartDaysOfWeek: number[];
+  restartTimeLocal: string;
+  wipeSaveWorldFirst: boolean;
+  restartWarnings: MaintenanceJobWarnings;
+  updateWarnings: MaintenanceJobWarnings;
+  manualRestartWarnings: MaintenanceJobWarnings;
 }
 
 export interface ConfigTransferProfileDiff {
@@ -1219,6 +1246,19 @@ export interface ConfigTransferProfileDiff {
     after: Omit<BackupPolicy, "serverId" | "updatedAt">;
   } | null;
   passwords: { changed: true; redacted: true } | null;
+  maxPlayers: { before: number; after: number } | null;
+  asaApi: {
+    before: { useAsaApi: boolean; useAsaApiLoader: boolean };
+    after: { useAsaApi: boolean; useAsaApiLoader: boolean };
+  } | null;
+  crashRecovery: {
+    before: ConfigTransferCrashRecoverySnapshot;
+    after: ConfigTransferCrashRecoverySnapshot;
+  } | null;
+  maintenanceSchedule: {
+    before: ConfigTransferMaintenanceSnapshot;
+    after: ConfigTransferMaintenanceSnapshot;
+  } | null;
 }
 
 export interface ConfigTransferPreview {

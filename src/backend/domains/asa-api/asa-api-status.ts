@@ -131,6 +131,16 @@ async function collectPlugins(installDir: string): Promise<AsaApiPluginInfo[]> {
   return plugins;
 }
 
+/** True when AsaApi loader, Version.dll, or core DLL is on disk. Does not migrate plugin folders. */
+export function asaApiInstalledOnDisk(installDir: string): boolean {
+  return (
+    existsSync(asaApiLoaderPath(installDir)) ||
+    existsSync(asaApiVersionDllPath(installDir)) ||
+    existsSync(asaApiVersionDllDisabledPath(installDir)) ||
+    existsSync(asaApiCoreDllPath(installDir))
+  );
+}
+
 /** Read-only AsaApi presence + plugins for one install. */
 export async function readAsaApiStatus(installDir: string): Promise<AsaApiStatus> {
   const win64 = asaWin64Dir(installDir);
@@ -154,7 +164,7 @@ export async function readAsaApiStatus(installDir: string): Promise<AsaApiStatus
     }
   }
 
-  const installedOnDisk = loaderPresent || versionDllPresent || versionDllDisabledPresent || apiCorePresent;
+  const installedOnDisk = asaApiInstalledOnDisk(installDir);
 
   return {
     installedOnDisk,

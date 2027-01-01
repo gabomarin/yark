@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { emptyIniFileSelection } from "@shared/ini/config-transfer";
+import { emptyConfigTransferSelection, emptyIniFileSelection } from "@shared/ini/config-transfer";
 import {
   categorySelectionState,
   fileSelectionState,
+  formatAsaApiCopyLabel,
+  formatCrashRecoveryCopyLabel,
+  formatMaintenanceCopyLabel,
+  formatMaxPlayersCopyLabel,
   selectedIniKeyIds,
+  selectionHasWork,
   targetListSelectionState,
   toggleAllTargetIds,
   toggleIniCategoryKeys,
@@ -59,6 +64,40 @@ describe("copyConfigurationModel INI selection", () => {
     file = toggleIniKey(file, categories, "ServerSettings", "XPMultiplier", false);
     expect(selectedIniKeyIds(file, categories).size).toBe(1);
     expect(file.keys).toEqual([{ section: "ServerSettings", key: "TamingSpeedMultiplier" }]);
+  });
+});
+
+describe("copyConfigurationModel new copy categories (#640)", () => {
+  it("counts opt-in crash, maintenance, AsaApi, and max players as work", () => {
+    const empty = emptyConfigTransferSelection();
+    expect(selectionHasWork(empty)).toBe(false);
+    expect(selectionHasWork({ ...empty, crashRecovery: true })).toBe(true);
+    expect(selectionHasWork({ ...empty, maintenanceSchedule: true })).toBe(true);
+    expect(selectionHasWork({ ...empty, asaApi: true })).toBe(true);
+    expect(selectionHasWork({ ...empty, maxPlayers: true })).toBe(true);
+  });
+
+  it("formats source summaries for the new cards", () => {
+    expect(formatMaxPlayersCopyLabel(0)).toContain("0");
+    expect(formatMaxPlayersCopyLabel(40)).toBe("40 slots");
+    expect(
+      formatCrashRecoveryCopyLabel({ enabled: false, maxAttempts: 3, backoffSeconds: 30, stabilitySeconds: 600 }),
+    ).toBe("Off");
+    expect(formatAsaApiCopyLabel(true, true)).toContain("AsaApiLoader");
+    expect(
+      formatMaintenanceCopyLabel({
+        restartEnabled: true,
+        wipeEnabled: false,
+        updateEnabled: false,
+        manualRestartWarningsEnabled: false,
+        restartDaysOfWeek: [1],
+        restartTimeLocal: "04:00",
+        wipeSaveWorldFirst: true,
+        restartWarnings: { preset: "standard", customOffsets: [], template: "x", lastMinuteChat: true },
+        updateWarnings: { preset: "standard", customOffsets: [], template: "x", lastMinuteChat: true },
+        manualRestartWarnings: { preset: "quiet", customOffsets: [], template: "x", lastMinuteChat: true },
+      }),
+    ).toContain("restart 04:00");
   });
 });
 
