@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Button, Group, PasswordInput, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { AppAlert } from "@ui/AppAlert/AppAlert";
 import { AppSurfaceCard } from "@ui/AppSurfaceCard/AppSurfaceCard";
@@ -18,14 +18,21 @@ import classes from "../SettingsPage.module.css";
 export function SettingsDiscordBotSection(): ReactElement {
   const [draft, setDraft] = useState<DiscordBotPreferences>(DEFAULT_DISCORD_BOT_PREFERENCES);
   const [roleDraft, setRoleDraft] = useState("");
+  const [tokenConfigured, setTokenConfigured] = useState(false);
   const [status, setStatus] = useState<DiscordBotStatus>(DEFAULT_DISCORD_BOT_STATUS);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState<"save" | "test" | null>(null);
   const [message, setMessage] = useState<{ color: "red" | "ok"; text: string } | null>(null);
+  const persistGeneration = useRef(0);
 
-  const applySnapshot = (preferences: DiscordBotPreferences, nextStatus: DiscordBotStatus): void => {
-    setDraft(preferences);
+  const applySnapshot = (
+    preferences: DiscordBotPreferences,
+    nextStatus: DiscordBotStatus,
+    nextTokenConfigured: boolean,
+  ): void => {
+    setDraft({ ...preferences, token: "" });
     setRoleDraft(formatDiscordRoleIds(preferences.roleIds));
+    setTokenConfigured(nextTokenConfigured);
     setStatus(nextStatus);
   };
 
@@ -33,7 +40,7 @@ export function SettingsDiscordBotSection(): ReactElement {
     let active = true;
     void window.api.getDiscordBot().then((result) => {
       if (!active) return;
-      if (result.ok) applySnapshot(result.data.preferences, result.data.status);
+      if (result.ok) applySnapshot(result.data.preferences, result.data.status, result.data.tokenConfigured);
       else setMessage({ color: "red", text: result.error });
       setReady(true);
     });
@@ -57,29 +64,37 @@ export function SettingsDiscordBotSection(): ReactElement {
   }, [ready]);
 
   const persist = async (next: DiscordBotPreferences): Promise<void> => {
+    const generation = ++persistGeneration.current;
     setBusy("save");
     setMessage(null);
     const result = await window.api.setDiscordBot(next);
+    if (generation !== persistGeneration.current) return;
     setBusy(null);
     if (!result.ok) {
       setMessage({ color: "red", text: result.error });
       const latest = await window.api.getDiscordBot();
-      if (latest.ok) applySnapshot(latest.data.preferences, latest.data.status);
+      if (generation !== persistGeneration.current) return;
+      if (latest.ok) applySnapshot(latest.data.preferences, latest.data.status, latest.data.tokenConfigured);
       return;
     }
-    applySnapshot(result.data.preferences, result.data.status);
+    applySnapshot(result.data.preferences, result.data.status, result.data.tokenConfigured);
   };
 
+  const currentDraft = (): DiscordBotPreferences => ({
+    ...draft,
+    roleIds: parseDiscordRoleIds(roleDraft),
+  });
+
   const persistDraft = (): void => {
-    const next = { ...draft, roleIds: parseDiscordRoleIds(roleDraft) };
+    const next = currentDraft();
     setDraft(next);
     void persist(next);
   };
 
   const setEnabled = (enabled: boolean): void => {
-    const next = { ...draft, roleIds: parseDiscordRoleIds(roleDraft), enabled };
+    const next = { ...currentDraft(), enabled };
     if (enabled) {
-      const blocked = discordBotEnableBlockedReason(next);
+      const blocked = discordBotEnableBlockedReason(next, { tokenConfigured });
       if (blocked !== null) {
         setMessage({ color: "red", text: blocked });
         return;
@@ -90,7 +105,12 @@ export function SettingsDiscordBotSection(): ReactElement {
   };
 
   const test = async (): Promise<void> => {
-    const next = { ...draft, roleIds: parseDiscordRoleIds(roleDraft) };
+    const next = currentDraft();
+    const blocked = discordBotEnableBlockedReason(next, { tokenConfigured });
+    if (blocked !== null) {
+      setMessage({ color: "red", text: blocked });
+      return;
+    }
     setBusy("test");
     setMessage(null);
     const result = await window.api.testDiscordBot(next);
@@ -139,7 +159,11 @@ export function SettingsDiscordBotSection(): ReactElement {
       <Stack gap="sm" mt="sm">
         <PasswordInput
           label="Bot token"
-          placeholder="Paste the token from the Discord Developer Portal"
+          placeholder={
+            tokenConfigured
+              ? "Saved. Paste a new token to replace it."
+              : "Paste the token from the Discord Developer Portal"
+          }
           value={draft.token}
           disabled={!ready || busy === "save"}
           onChange={(event) => {

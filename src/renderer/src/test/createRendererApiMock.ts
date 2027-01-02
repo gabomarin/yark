@@ -28,6 +28,7 @@ const TEST_DISCORD_BOT_SNAPSHOT = {
     channelId: "",
     roleIds: [] as string[],
   },
+  tokenConfigured: false,
   status: { state: "offline" as const, error: null, botTag: null },
 };
 

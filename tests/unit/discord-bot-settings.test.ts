@@ -37,6 +37,21 @@ describe("discord bot settings", () => {
   it("redacts the bot token from error text", () => {
     expect(redactDiscordBotSecret("login failed for secret-token", "secret-token")).toBe("login failed for [redacted]");
   });
+
+  it("allows enable when a token is already stored and the field is left blank", () => {
+    expect(
+      discordBotEnableBlockedReason(
+        {
+          enabled: true,
+          token: "",
+          guildId: "12345678901234567",
+          channelId: "12345678901234568",
+          roleIds: ["12345678901234569"],
+        },
+        { tokenConfigured: true },
+      ),
+    ).toBeNull();
+  });
 });
 
 describe("discord channel privacy", () => {

@@ -126,8 +126,9 @@ bot defaults off. YARK connects with `discord.js` in the main process, checks
 that the bot is in the guild, that the channel belongs to that guild, and that
 `@everyone` cannot View Channel. Slash commands are ignored until a later slice.
 The bot token is stored under `discord.bot.v1`, shown as a password field, and
-redacted from IPC errors. Gateway stays up while YARK is running, including
-close-to-tray, and disconnects on disable or quit.
+never returned to Settings after save. IPC errors redact it. Gateway stays up
+while YARK is running, including close-to-tray, and disconnects on disable or
+quit.
 
 IPC: `app:get-discord-webhook`, `app:set-discord-webhook`,
 `app:test-discord-webhook`, `app:get-discord-bot`, `app:set-discord-bot`, and

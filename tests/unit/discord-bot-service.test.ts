@@ -22,6 +22,7 @@ function transport(overrides: Partial<DiscordBotTransport> = {}): DiscordBotTran
   return {
     login: vi.fn().mockResolvedValue(undefined),
     destroy: vi.fn().mockResolvedValue(undefined),
+    fetchCurrentUser: vi.fn().mockResolvedValue(true),
     fetchGuild: vi.fn().mockResolvedValue({ id: guildId }),
     fetchChannel: vi.fn().mockResolvedValue({
       id: channelId,
@@ -54,6 +55,8 @@ describe("DiscordBotService", () => {
     const snapshot = await service.setPreferences(readyPrefs);
 
     expect(snapshot.preferences.enabled).toBe(true);
+    expect(snapshot.preferences.token).toBe("");
+    expect(snapshot.tokenConfigured).toBe(true);
     expect(settings.get(DISCORD_BOT_SETTING_KEY)).toContain("super-secret-bot-token");
     expect(fake.login).toHaveBeenCalledOnce();
     expect(service.getStatus().state).toBe("ready");
@@ -141,7 +144,50 @@ describe("DiscordBotService", () => {
     const fake = transport();
     const service = new DiscordBotService(settings, fake);
 
-    await expect(service.testConnection(readyPrefs)).resolves.toMatchObject({ state: "ready" });
+    await expect(service.testConnection(readyPrefs)).resolves.toMatchObject({ state: "offline" });
     expect(fake.login).not.toHaveBeenCalled();
+    expect(fake.fetchCurrentUser).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the stored token when Settings saves other fields with an empty token", async () => {
+    const settings = memorySettings();
+    const fake = transport();
+    const service = new DiscordBotService(settings, fake);
+    await service.setPreferences({ ...readyPrefs, enabled: false });
+
+    const snapshot = await service.setPreferences({
+      ...readyPrefs,
+      enabled: false,
+      token: "",
+      guildId: "100000000000000099",
+    });
+
+    expect(snapshot.preferences.token).toBe("");
+    expect(snapshot.tokenConfigured).toBe(true);
+    expect(service.getPreferences().token).toBe("super-secret-bot-token");
+    expect(service.getPreferences().guildId).toBe("100000000000000099");
+  });
+
+  it("serializes overlapping preference writes so a later disable wins", async () => {
+    const settings = memorySettings();
+    let releaseGuild: (() => void) | undefined;
+    const guildGate = new Promise<void>((resolve) => {
+      releaseGuild = resolve;
+    });
+    const fake = transport({
+      fetchGuild: vi.fn().mockImplementation(async () => {
+        await guildGate;
+        return { id: guildId };
+      }),
+    });
+    const service = new DiscordBotService(settings, fake);
+
+    const enabling = service.setPreferences(readyPrefs);
+    const disabling = service.setPreferences({ ...readyPrefs, enabled: false, token: "" });
+    releaseGuild?.();
+    await Promise.all([enabling, disabling]);
+
+    expect(service.getPreferences().enabled).toBe(false);
+    expect(service.getStatus().state).toBe("offline");
   });
 });

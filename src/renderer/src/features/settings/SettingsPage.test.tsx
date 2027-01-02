@@ -93,6 +93,7 @@ function stubSettingsApi(overrides: Record<string, unknown> = {}): void {
       ok: true,
       data: {
         preferences: { enabled: false, token: "", guildId: "", channelId: "", roleIds: [] },
+        tokenConfigured: false,
         status: { state: "offline", error: null, botTag: null },
       },
     }),
@@ -100,6 +101,7 @@ function stubSettingsApi(overrides: Record<string, unknown> = {}): void {
       ok: true,
       data: {
         preferences: { enabled: false, token: "", guildId: "", channelId: "", roleIds: [] },
+        tokenConfigured: false,
         status: { state: "offline", error: null, botTag: null },
       },
     }),

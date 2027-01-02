@@ -21,6 +21,7 @@ const preferences = {
 
 const botSnapshot = {
   preferences: { enabled: false, token: "", guildId: "", channelId: "", roleIds: [] as string[] },
+  tokenConfigured: false,
   status: { state: "offline" as const, error: null, botTag: null },
 };
 

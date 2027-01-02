@@ -1,4 +1,4 @@
-import { Client, Events, GatewayIntentBits, Options, REST } from "discord.js";
+import { ChannelType, Client, Events, GatewayIntentBits, Options, REST, Routes } from "discord.js";
 import type { DiscordPermissionOverwrite, DiscordRolePermissions } from "../shared/settings/discord-channel-privacy";
 
 interface DiscordBotGuildSnapshot {
@@ -23,10 +23,13 @@ interface DiscordBotTransportHandlers {
 export interface DiscordBotTransport {
   login(token: string, handlers: DiscordBotTransportHandlers): Promise<void>;
   destroy(): Promise<void>;
+  fetchCurrentUser(token: string): Promise<boolean>;
   fetchGuild(token: string, guildId: string): Promise<DiscordBotGuildSnapshot | null>;
   fetchChannel(token: string, channelId: string): Promise<DiscordBotChannelSnapshot | null>;
   fetchGuildRoles(token: string, guildId: string): Promise<DiscordRolePermissions[]>;
 }
+
+export const DISCORD_TEXT_CHANNEL_TYPES = new Set<number>([ChannelType.GuildText, ChannelType.GuildAnnouncement]);
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
@@ -94,9 +97,18 @@ export function createDiscordJsTransport(): DiscordBotTransport {
       client = null;
     },
 
+    async fetchCurrentUser(token) {
+      try {
+        const data = asRecord(await restFor(token).get(Routes.user()));
+        return data !== null && typeof data.id === "string";
+      } catch {
+        return false;
+      }
+    },
+
     async fetchGuild(token, guildId) {
       try {
-        const data = asRecord(await restFor(token).get(`/guilds/${guildId}`));
+        const data = asRecord(await restFor(token).get(Routes.guild(guildId)));
         return data !== null && typeof data.id === "string" ? { id: data.id } : null;
       } catch {
         return null;
@@ -105,7 +117,7 @@ export function createDiscordJsTransport(): DiscordBotTransport {
 
     async fetchChannel(token, channelId) {
       try {
-        const data = asRecord(await restFor(token).get(`/channels/${channelId}`));
+        const data = asRecord(await restFor(token).get(Routes.channel(channelId)));
         if (data === null || typeof data.id !== "string" || typeof data.type !== "number") return null;
         return {
           id: data.id,
@@ -120,7 +132,7 @@ export function createDiscordJsTransport(): DiscordBotTransport {
 
     async fetchGuildRoles(token, guildId) {
       try {
-        const data = await restFor(token).get(`/guilds/${guildId}/roles`);
+        const data = await restFor(token).get(Routes.guildRoles(guildId));
         if (!Array.isArray(data)) return [];
         const roles: DiscordRolePermissions[] = [];
         for (const entry of data) {

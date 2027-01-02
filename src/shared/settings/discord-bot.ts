@@ -24,6 +24,8 @@ export interface DiscordBotStatus {
 
 export interface DiscordBotSnapshot {
   preferences: DiscordBotPreferences;
+  /** True when a token is stored. The snapshot never includes the raw token. */
+  tokenConfigured: boolean;
   status: DiscordBotStatus;
 }
 
@@ -92,8 +94,13 @@ export function serializeDiscordBotPreferences(preferences: DiscordBotPreference
 }
 
 /** Operator-facing reason the bot cannot be enabled, or null when the draft is complete. */
-export function discordBotEnableBlockedReason(preferences: DiscordBotPreferences): string | null {
-  if (preferences.token.trim().length === 0) return "Enter the bot token from the Discord Developer Portal.";
+export function discordBotEnableBlockedReason(
+  preferences: DiscordBotPreferences,
+  options: { tokenConfigured?: boolean } = {},
+): string | null {
+  if (preferences.token.trim().length === 0 && options.tokenConfigured !== true) {
+    return "Enter the bot token from the Discord Developer Portal.";
+  }
   if (!isDiscordSnowflake(preferences.guildId)) return "Enter the Discord server ID.";
   if (!isDiscordSnowflake(preferences.channelId)) return "Enter the private channel ID.";
   if (preferences.roleIds.length === 0) return "Add at least one allowed role ID.";

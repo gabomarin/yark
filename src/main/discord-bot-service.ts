@@ -11,13 +11,16 @@ import {
   type DiscordBotSnapshot,
   type DiscordBotStatus,
 } from "../shared/settings/discord-bot";
-import { createDiscordJsTransport, type DiscordBotTransport } from "./discord-bot-transport";
-
-const TEXT_CHANNEL_TYPES = new Set([0, 5]);
+import {
+  createDiscordJsTransport,
+  DISCORD_TEXT_CHANNEL_TYPES,
+  type DiscordBotTransport,
+} from "./discord-bot-transport";
 
 export class DiscordBotService {
   private status: DiscordBotStatus = { ...DEFAULT_DISCORD_BOT_STATUS };
   private connectGeneration = 0;
+  private mutationTail: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly settings: AppSettingsRepository,
@@ -33,25 +36,66 @@ export class DiscordBotService {
   }
 
   getSnapshot(): DiscordBotSnapshot {
-    return { preferences: this.getPreferences(), status: this.getStatus() };
+    const preferences = this.getPreferences();
+    return {
+      preferences: { ...preferences, token: "" },
+      tokenConfigured: preferences.token.length > 0,
+      status: this.getStatus(),
+    };
   }
 
   /** Connect on app start when the operator left the bot enabled. */
   async startIfEnabled(): Promise<void> {
-    const preferences = this.getPreferences();
-    if (!preferences.enabled) {
-      await this.disconnect("offline");
-      return;
-    }
-    try {
-      await this.connect(preferences);
-    } catch {
-      // Keep YARK usable; Settings shows the connection error.
-    }
+    return this.enqueueMutation(async () => {
+      const preferences = this.getPreferences();
+      if (!preferences.enabled) {
+        await this.disconnect("offline");
+        return;
+      }
+      try {
+        await this.connect(preferences);
+      } catch {
+        // Keep YARK usable; Settings shows the connection error.
+      }
+    });
   }
 
   async setPreferences(next: DiscordBotPreferences): Promise<DiscordBotSnapshot> {
-    const preferences = parseDiscordBotPreferences(serializeDiscordBotPreferences(next));
+    return this.enqueueMutation(() => this.setPreferencesLocked(next));
+  }
+
+  async testConnection(preferences: DiscordBotPreferences): Promise<DiscordBotStatus> {
+    return this.enqueueMutation(async () => {
+      const parsed = this.resolveIncomingPreferences(preferences);
+      const blocked = discordBotEnableBlockedReason(parsed);
+      if (blocked !== null) throw new Error(blocked);
+      await this.verifyAllowlist(parsed);
+      // REST allowlist success is not a Gateway session.
+      return this.getStatus();
+    });
+  }
+
+  async dispose(): Promise<void> {
+    return this.enqueueMutation(() => this.disconnect("offline"));
+  }
+
+  private enqueueMutation<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.mutationTail.then(work, work);
+    this.mutationTail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  private resolveIncomingPreferences(next: DiscordBotPreferences): DiscordBotPreferences {
+    const parsed = parseDiscordBotPreferences(serializeDiscordBotPreferences(next));
+    if (parsed.token.length > 0) return parsed;
+    return { ...parsed, token: this.getPreferences().token };
+  }
+
+  private async setPreferencesLocked(next: DiscordBotPreferences): Promise<DiscordBotSnapshot> {
+    const preferences = this.resolveIncomingPreferences(next);
     if (preferences.enabled) {
       const blocked = discordBotEnableBlockedReason(preferences);
       if (blocked !== null) {
@@ -72,22 +116,6 @@ export class DiscordBotService {
       await this.disconnect("offline");
     }
     return this.getSnapshot();
-  }
-
-  async testConnection(preferences: DiscordBotPreferences): Promise<DiscordBotStatus> {
-    const parsed = parseDiscordBotPreferences(serializeDiscordBotPreferences(preferences));
-    const blocked = discordBotEnableBlockedReason(parsed);
-    if (blocked !== null) throw new Error(blocked);
-    await this.verifyAllowlist(parsed);
-    return {
-      state: "ready",
-      error: null,
-      botTag: this.status.botTag,
-    };
-  }
-
-  async dispose(): Promise<void> {
-    await this.disconnect("offline");
   }
 
   private async connect(preferences: DiscordBotPreferences): Promise<void> {
@@ -145,6 +173,9 @@ export class DiscordBotService {
   }
 
   private async verifyAllowlist(preferences: DiscordBotPreferences): Promise<void> {
+    if (!(await this.transport.fetchCurrentUser(preferences.token))) {
+      throw new Error("The bot token is invalid.");
+    }
     const guild = await this.transport.fetchGuild(preferences.token, preferences.guildId);
     if (guild === null) {
       throw new Error("The bot is not in that Discord server, or the token is invalid.");
@@ -153,7 +184,7 @@ export class DiscordBotService {
     if (channel === null || channel.guildId !== preferences.guildId) {
       throw new Error("That channel was not found in the configured Discord server.");
     }
-    if (!TEXT_CHANNEL_TYPES.has(channel.type)) {
+    if (!DISCORD_TEXT_CHANNEL_TYPES.has(channel.type)) {
       throw new Error("Choose a text or announcement channel.");
     }
     const roles = await this.transport.fetchGuildRoles(preferences.token, preferences.guildId);

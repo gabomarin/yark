@@ -70,9 +70,10 @@ be installed.
 - Discord webhook URLs are accepted only on Discord's HTTPS webhook endpoint,
   omitted from logs and delivery errors, and used for outbound notifications only
   while YARK is running. Messages disable mentions.
-- An optional Discord bot token is stored locally, omitted from logs and IPC
-  errors, and used only while YARK is running. This release connects the bot and
-  checks a private channel; it still exposes no control commands.
+- An optional Discord bot token is stored locally, omitted from logs, IPC
+  snapshots, and IPC errors, and used only while YARK is running. This release
+  connects the bot and checks a private channel; it still exposes no control
+  commands.
 - The experimental **Hosted Resources** host is off until you enable it, binds
   `127.0.0.1` only, serves just the published bodies of resources you enable (never
   arbitrary files), fails closed if the port is busy or owned by another process, and

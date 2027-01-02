@@ -6,6 +6,7 @@ import { SettingsDiscordBotSection } from "./SettingsDiscordBotSection";
 
 const snapshot = {
   preferences: { enabled: false, token: "", guildId: "", channelId: "", roleIds: [] as string[] },
+  tokenConfigured: false,
   status: { state: "offline" as const, error: null, botTag: null },
 };
 
@@ -38,6 +39,7 @@ describe("SettingsDiscordBotSection", () => {
         ok: true,
         data: {
           preferences: { ...snapshot.preferences, guildId: "100000000000000001" },
+          tokenConfigured: false,
           status: snapshot.status,
         },
       }),
