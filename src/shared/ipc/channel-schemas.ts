@@ -7,6 +7,11 @@
 import { z } from "zod";
 import { IPC } from "../ipc";
 import { DISCORD_MESSAGE_MAX_LENGTH } from "../settings/discord-webhook";
+import {
+  DISCORD_BOT_MAX_ROLE_IDS,
+  DISCORD_BOT_TOKEN_MAX_LENGTH,
+  DISCORD_SNOWFLAKE_MAX_LENGTH,
+} from "../settings/discord-bot";
 import { onboardingRecordSchema } from "../settings/onboarding";
 import {
   HOSTED_RESOURCE_KINDS,
@@ -160,6 +165,9 @@ export const VALIDATED_IPC_CHANNELS = [
   IPC.appGetDiscordWebhook,
   IPC.appSetDiscordWebhook,
   IPC.appTestDiscordWebhook,
+  IPC.appGetDiscordBot,
+  IPC.appSetDiscordBot,
+  IPC.appTestDiscordBot,
   IPC.appCheckForUpdate,
   IPC.appDownloadUpdate,
   IPC.appInstallUpdate,
@@ -413,6 +421,25 @@ export const ipcArgSchemas = {
   [IPC.appTestDiscordWebhook]: z.tuple([
     z.string().max(MAX_URL_LENGTH),
     z.string().max(DISCORD_MESSAGE_MAX_LENGTH).optional(),
+  ]),
+  [IPC.appGetDiscordBot]: z.tuple([]),
+  [IPC.appSetDiscordBot]: z.tuple([
+    z.object({
+      enabled: z.boolean(),
+      token: z.string().max(DISCORD_BOT_TOKEN_MAX_LENGTH),
+      guildId: z.string().max(DISCORD_SNOWFLAKE_MAX_LENGTH),
+      channelId: z.string().max(DISCORD_SNOWFLAKE_MAX_LENGTH),
+      roleIds: z.array(z.string().max(DISCORD_SNOWFLAKE_MAX_LENGTH)).max(DISCORD_BOT_MAX_ROLE_IDS),
+    }),
+  ]),
+  [IPC.appTestDiscordBot]: z.tuple([
+    z.object({
+      enabled: z.boolean(),
+      token: z.string().max(DISCORD_BOT_TOKEN_MAX_LENGTH),
+      guildId: z.string().max(DISCORD_SNOWFLAKE_MAX_LENGTH),
+      channelId: z.string().max(DISCORD_SNOWFLAKE_MAX_LENGTH),
+      roleIds: z.array(z.string().max(DISCORD_SNOWFLAKE_MAX_LENGTH)).max(DISCORD_BOT_MAX_ROLE_IDS),
+    }),
   ]),
   [IPC.appGetUpdateStatus]: z.tuple([]),
   [IPC.appCheckForUpdate]: z.tuple([]),

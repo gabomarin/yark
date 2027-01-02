@@ -89,6 +89,26 @@ function stubSettingsApi(overrides: Record<string, unknown> = {}): void {
       },
     }),
     testDiscordWebhook: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
+    getDiscordBot: vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        preferences: { enabled: false, token: "", guildId: "", channelId: "", roleIds: [] },
+        tokenConfigured: false,
+        status: { state: "offline", error: null, botTag: null },
+      },
+    }),
+    setDiscordBot: vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        preferences: { enabled: false, token: "", guildId: "", channelId: "", roleIds: [] },
+        tokenConfigured: false,
+        status: { state: "offline", error: null, botTag: null },
+      },
+    }),
+    testDiscordBot: vi.fn().mockResolvedValue({
+      ok: true,
+      data: { state: "ready", error: null, botTag: "YARK#0001" },
+    }),
     getAppUpdateStatus: vi.fn().mockResolvedValue({
       ok: true,
       data: {

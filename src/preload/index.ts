@@ -156,6 +156,9 @@ const api: RendererApi = {
   setDiscordWebhook: (preferences) => ipcRenderer.invoke(IPC.appSetDiscordWebhook, preferences),
   testDiscordWebhook: (webhookUrl, description) =>
     ipcRenderer.invoke(IPC.appTestDiscordWebhook, webhookUrl, description),
+  getDiscordBot: () => ipcRenderer.invoke(IPC.appGetDiscordBot),
+  setDiscordBot: (preferences) => ipcRenderer.invoke(IPC.appSetDiscordBot, preferences),
+  testDiscordBot: (preferences) => ipcRenderer.invoke(IPC.appTestDiscordBot, preferences),
   getAppUpdateStatus: () => ipcRenderer.invoke(IPC.appGetUpdateStatus),
   checkForAppUpdate: () => ipcRenderer.invoke(IPC.appCheckForUpdate),
   downloadAppUpdate: () => ipcRenderer.invoke(IPC.appDownloadUpdate),

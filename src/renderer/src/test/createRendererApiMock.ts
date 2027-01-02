@@ -19,6 +19,19 @@ const TEST_CHANGELOG_VERSION = "0.11.0";
 /** Official ASA build string shown on Overview when mounting App. */
 export const TEST_OFFICIAL_VERSION = "358.12";
 
+/** Discord bot snapshot fixture for get/set stubs (#770). */
+const TEST_DISCORD_BOT_SNAPSHOT = {
+  preferences: {
+    enabled: false,
+    token: "",
+    guildId: "",
+    channelId: "",
+    roleIds: [] as string[],
+  },
+  tokenConfigured: false,
+  status: { state: "offline" as const, error: null, botTag: null },
+};
+
 /** Discord webhook preferences fixture for get/set stubs (#241). */
 const TEST_DISCORD_WEBHOOK_PREFERENCES = {
   enabled: false,
@@ -291,6 +304,12 @@ export function createRendererApiMock(overrides: Partial<RendererApi> = {}): Ren
       data: { ...TEST_DISCORD_WEBHOOK_PREFERENCES },
     }),
     testDiscordWebhook: vi.fn().mockResolvedValue({ ok: true, data: undefined }),
+    getDiscordBot: vi.fn().mockResolvedValue({ ok: true, data: { ...TEST_DISCORD_BOT_SNAPSHOT } }),
+    setDiscordBot: vi.fn().mockResolvedValue({ ok: true, data: { ...TEST_DISCORD_BOT_SNAPSHOT } }),
+    testDiscordBot: vi.fn().mockResolvedValue({
+      ok: true,
+      data: { state: "ready", error: null, botTag: "YARK#0001" },
+    }),
     readServerIni: vi.fn(),
     openServerIniInEditor: vi.fn(),
     previewServerIni: vi.fn(),

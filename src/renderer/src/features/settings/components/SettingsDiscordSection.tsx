@@ -31,6 +31,7 @@ import {
   discordPreviewContext,
   type DiscordEventOption,
 } from "../model/discordSettingsModel";
+import { SettingsDiscordBotSection } from "./SettingsDiscordBotSection";
 import classes from "../SettingsPage.module.css";
 
 export function SettingsDiscordSection(): ReactElement {
@@ -207,7 +208,7 @@ export function SettingsDiscordSection(): ReactElement {
           Discord
         </Title>
         <Text size="xs" c="dimmed" mt={2}>
-          Fleet alerts to one Discord webhook while YARK is running.
+          Fleet alerts to one Discord webhook while YARK is running. Server controls use a separate bot connection.
         </Text>
       </div>
 
@@ -335,11 +336,14 @@ export function SettingsDiscordSection(): ReactElement {
         </AppSurfaceCard>
       </SimpleGrid>
 
+      <SettingsDiscordBotSection />
+
       <Group gap="xs" wrap="nowrap" className={classes.discordPrivacyNote}>
         <Info size={14} />
         <Text size="xs" c="dimmed">
-          Changes save automatically. Discord receives alerts only and cannot control your servers. Delete the webhook
-          in Discord if its URL leaks.
+          Changes save automatically. Webhook alerts cannot control your servers. Server controls stay off until you
+          enable the bot, and slash commands are not active in this update. Delete a leaked webhook URL or bot token in
+          Discord.
         </Text>
       </Group>
     </section>

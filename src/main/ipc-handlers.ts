@@ -70,6 +70,8 @@ import { applyWindowsLoginItem } from "./windows-login-item";
 import type { DesktopShellPreferences } from "../shared/settings/desktop-shell";
 import type { AppUpdateService } from "./app-update-service";
 import type { DiscordWebhookService } from "./discord-webhook-service";
+import type { DiscordBotService } from "./discord-bot-service";
+import type { DiscordBotPreferences } from "../shared/settings/discord-bot";
 import type { HostedResourcesService } from "../backend/domains/hosted-resources/hosted-resources-service";
 import {
   DISCORD_WEBHOOK_SETTING_KEY,
@@ -118,6 +120,7 @@ export function registerIpcHandlers(
   processMetricsSampler: ProcessMetricsSampler,
   appUpdate: AppUpdateService,
   discordWebhook: DiscordWebhookService,
+  discordBot: DiscordBotService,
   hostedResources: HostedResourcesService,
   /** Same entry as tray Quit YARK (`isQuitting` + `app.quit()`). */
   requestAppQuit: () => void,
@@ -808,6 +811,16 @@ export function registerIpcHandlers(
     IPC.appTestDiscordWebhook,
     ipcArgSchemas[IPC.appTestDiscordWebhook],
     async ([webhookUrl, description]) => discordWebhook.test(webhookUrl, description),
+  );
+
+  handleValidated(IPC.appGetDiscordBot, ipcArgSchemas[IPC.appGetDiscordBot], () => discordBot.getSnapshot());
+
+  handleValidated(IPC.appSetDiscordBot, ipcArgSchemas[IPC.appSetDiscordBot], ([preferences]) =>
+    discordBot.setPreferences(preferences as DiscordBotPreferences),
+  );
+
+  handleValidated(IPC.appTestDiscordBot, ipcArgSchemas[IPC.appTestDiscordBot], ([preferences]) =>
+    discordBot.testConnection(preferences as DiscordBotPreferences),
   );
 
   handleValidated(IPC.iniRead, ipcArgSchemas[IPC.iniRead], ([serverId]) => ini.readServerIni(serverId));

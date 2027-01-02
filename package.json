@@ -86,6 +86,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.23",
+    "discord.js": "^14.29.0",
     "electron-updater": "^6.8.11",
     "embla-carousel": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
